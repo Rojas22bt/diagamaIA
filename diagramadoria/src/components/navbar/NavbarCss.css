@@ -1,32 +1,54 @@
 .navbar {
     position: fixed;
+    z-index: 100;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 10px;
+    padding: 0 28px;
     margin: 0;
-    background-color: rgb(0, 0, 255);
-    /* background: linear-gradient(180deg, #1cd2e6 0%, #0011fa  100%); */
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(30, 41, 59, 0.96);
+    backdrop-filter: blur(14px);
     color: white;
-    font-size: 1.5rem ;
+    font-size: 15px;
     width: 100%;
+    box-sizing: border-box;
     flex-direction: row;
-    height: 60px;
+    height: 64px;
     top: 0;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 
 .navbar-content {
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 5px;
+    min-width: 0;
+    gap: 10px;
+}
+
+.navbar-content > button {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    cursor: pointer;
+}
+
+.navbar-content > div {
+    font-weight: 800;
+    letter-spacing: -0.02em;
 }
 
 .navbar-menu {
     display: flex;
-    gap: 24px;
+    gap: 4px;
     list-style: none;
-    margin: 0 0 0 32px;
+    margin: 0 0 0 auto;
     padding: 0;
     height: 100%;
     align-items: center;
@@ -34,12 +56,44 @@
 
 .navbar-menu li {
     cursor: pointer;
-    padding: 6px 16px;
-    border-radius: 6px;
+    padding: 0;
+    border-radius: 8px;
     transition: background 0.2s;
-    font-size: 1rem;
+    font-size: 13px;
 }
 
 .navbar-menu li:hover {
-    background: rgba(255,255,255,0.15);
+    background: transparent;
+}
+
+.navbar-menu button {
+    height: 38px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #e2e8f0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.navbar-menu button:hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: #fff;
+}
+
+@media (max-width: 640px) {
+    .navbar {
+        padding: 0 12px;
+    }
+
+    .navbar-menu {
+        gap: 0;
+    }
+
+    .navbar-menu button {
+        padding: 0 7px;
+        font-size: 11.5px;
+    }
 }

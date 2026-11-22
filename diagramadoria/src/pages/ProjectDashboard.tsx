@@ -32,6 +32,7 @@ import Navbar from '../components/navbar/Navbar';
 import { createProject, getUserProjects, deleteProject } from '../store/userSlice';
 import type { RootState } from '../store/store';
 import type { Project } from '../api/projectApi';
+import '../styles/ProjectDashboard.css';
 
 const ProjectDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -130,27 +131,49 @@ const ProjectDashboard: React.FC = () => {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', background: 'linear-gradient(180deg, #f8fafc 0%, #f3f4f6 100%)' }}>
+    <Box className="dashboard-page">
       <Navbar />
-      <Box sx={{ pt: 8, px: { xs: 2, md: 4 }, pb: 4, maxWidth: 1300, mx: 'auto' }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} alignItems={{ xs: 'stretch', md: 'center' }} justifyContent="space-between" spacing={2} sx={{ mb: 3 }}>
-          <Box>
-            <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>📋 Proyectos UML</Typography>
-            <Typography variant="subtitle1" color="text.secondary">Crea y gestiona tus diagramas de clases UML, colabora y genera backend/frontend automáticamente.</Typography>
-          </Box>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+      <main className="dashboard-main">
+        <section className="dashboard-hero">
+          <div className="dashboard-hero-copy">
+            <span className="dashboard-eyebrow">ESPACIO DE TRABAJO</span>
+            <h1>Mis proyectos UML</h1>
+            <p>Diseña, valida y convierte tus diagramas en soluciones listas para desarrollar.</p>
+          </div>
+          <div className="dashboard-hero-actions">
+            <button type="button" className="dashboard-primary-button" onClick={() => setOpenDialog(true)}>
+              <AddIcon fontSize="small" /> Nuevo proyecto
+            </button>
+          </div>
+        </section>
+
+        <section className="dashboard-stats" aria-label="Resumen de proyectos">
+          <article>
+            <span className="dashboard-stat-label">Mis proyectos</span>
+            <strong>{mine.length}</strong>
+          </article>
+          <article>
+            <span className="dashboard-stat-label">Compartidos</span>
+            <strong>{shared.length}</strong>
+          </article>
+          <article>
+            <span className="dashboard-stat-label">Total</span>
+            <strong>{projects.length}</strong>
+          </article>
+        </section>
+
+        <section className="dashboard-toolbar" aria-label="Herramientas de proyectos">
+          <div className="dashboard-toolbar-search">
             <TextField
               placeholder="Buscar proyectos..."
-              size="medium"
+              size="small"
+              fullWidth
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              InputProps={{ startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon />
-                </InputAdornment>
-              )}}
-              sx={{ minWidth: { xs: '100%', sm: 280 } }}
+              InputProps={{ startAdornment: (<InputAdornment position="start"><SearchIcon /></InputAdornment>) }}
             />
+          </div>
+          <div className="dashboard-toolbar-controls">
             <FormControl sx={{ minWidth: 200 }} size="medium">
               <InputLabel id="sort-by-label">Ordenar por</InputLabel>
               <Select
@@ -164,83 +187,88 @@ const ProjectDashboard: React.FC = () => {
                 <MenuItem value={'name_asc'}>Nombre (A-Z)</MenuItem>
               </Select>
             </FormControl>
-            <Tooltip title="Refrescar">
-              <span>
-                <IconButton color="primary" onClick={() => dispatch(getUserProjects() as any)}>
-                  <AutorenewIcon />
-                </IconButton>
-              </span>
+            <Tooltip title="Actualizar proyectos">
+              <IconButton className="dashboard-refresh" onClick={() => dispatch(getUserProjects() as any)} aria-label="Actualizar proyectos">
+                <AutorenewIcon />
+              </IconButton>
             </Tooltip>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpenDialog(true)}>Nuevo Proyecto</Button>
-          </Stack>
-        </Stack>
+          </div>
+        </section>
 
         {error && (<Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>)}
 
-        <Box sx={{ mb: 3 }}>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-            <Typography variant="h6" fontWeight={700}>Mis proyectos</Typography>
-            <Chip label={mine.length} size="small" />
-          </Stack>
+        <section className="dashboard-project-section">
+          <header className="dashboard-section-heading">
+            <div>
+              <span>PROPIOS</span>
+              <h2>Mis proyectos</h2>
+            </div>
+            <Chip className="dashboard-count-chip" label={mine.length} size="small" />
+          </header>
           {mine.length === 0 ? (
-            <Box sx={{ p: 3, textAlign: 'center', border: '1px dashed', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
-              <Typography variant="body1" color="text.secondary">No tienes proyectos propios aún.</Typography>
-            </Box>
+            <Box className="dashboard-empty">No tienes proyectos propios aún.</Box>
           ) : (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 2 }}>
+            <div className="dashboard-project-grid">
               {mine.map((project: Project) => (
-                <Card key={`mine-${project.id}`} sx={{ height: '220px', display: 'flex', flexDirection: 'column', borderRadius: 3, border: '1px solid', borderColor: 'divider', background: 'linear-gradient(180deg, #ffffff 0%, #fafafa 100%)', '&:hover': { boxShadow: 8, transform: 'translateY(-2px)', transition: 'all 0.2s ease' } }} onClick={() => handleOpenProject(project.id)}>
-                  <CardContent sx={{ flexGrow: 1 }}>
+                <Card key={`mine-${project.id}`} className="dashboard-project-card" onClick={() => handleOpenProject(project.id)}>
+                  <CardContent className="dashboard-project-card-content">
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-                      <Typography variant="h6" component="h2" gutterBottom noWrap fontWeight={700}>{project.name}</Typography>
-                      <Chip size="small" label="Propietario" color="primary" />
+                      <div className="dashboard-card-icon">UML</div>
+                      <Chip className="dashboard-role-chip" size="small" label="Propietario" color="primary" />
                     </Stack>
-                    <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{project.description || 'Sin descripción'}</Typography>
-                    <Typography variant="caption" display="block" sx={{ mt: 2 }} color="text.secondary">Creado: {new Date(project.created_at).toLocaleDateString()}</Typography>
+                    <Typography className="dashboard-card-title" variant="h6" component="h3" noWrap>{project.name}</Typography>
+                    <Typography className="dashboard-card-description" variant="body2">{project.description || 'Sin descripción disponible'}</Typography>
+                    <Typography className="dashboard-card-date" variant="caption">Creado el {new Date(project.created_at).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })}</Typography>
                   </CardContent>
-                  <CardActions sx={{ px: 2, pb: 2 }}>
-                    <Button size="small" variant="contained" onClick={(e) => { e.stopPropagation(); handleOpenProject(project.id); }}>Abrir diagrama</Button>
-                    <Button size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); navigate(`/generate/${project.id}`); }}>Backend</Button>
-                    <Button size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); navigate(`/generate-frontend/${project.id}`); }}>Flutter</Button>
-                    <Button size="small" color="error" variant="outlined" onClick={(e) => { e.stopPropagation(); askDeleteProject(project); }} startIcon={<DeleteIcon />} sx={{ ml: 'auto' }}>Eliminar</Button>
+                  <CardActions className="dashboard-card-actions">
+                    <Button className="dashboard-open-button" size="small" variant="contained" onClick={(e) => { e.stopPropagation(); handleOpenProject(project.id); }}>Abrir</Button>
+                    <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); navigate(`/generate/${project.id}`); }}>Backend</Button>
+                    <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); navigate(`/generate-frontend/${project.id}`); }}>Flutter</Button>
+                    <Tooltip title="Eliminar proyecto">
+                      <IconButton className="dashboard-delete-button" onClick={(e) => { e.stopPropagation(); askDeleteProject(project); }} aria-label={`Eliminar ${project.name}`}>
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                   </CardActions>
                 </Card>
               ))}
-            </Box>
+            </div>
           )}
-        </Box>
+        </section>
 
-        <Box>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-            <Typography variant="h6" fontWeight={700}>Compartidos conmigo</Typography>
-            <Chip label={shared.length} size="small" />
-          </Stack>
+        <section className="dashboard-project-section">
+          <header className="dashboard-section-heading">
+            <div>
+              <span>COLABORACIÓN</span>
+              <h2>Compartidos conmigo</h2>
+            </div>
+            <Chip className="dashboard-count-chip" label={shared.length} size="small" />
+          </header>
           {shared.length === 0 ? (
-            <Box sx={{ p: 3, textAlign: 'center', border: '1px dashed', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
-              <Typography variant="body1" color="text.secondary">Aún no tienes proyectos compartidos.</Typography>
-            </Box>
+            <Box className="dashboard-empty">Aún no tienes proyectos compartidos.</Box>
           ) : (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 2 }}>
+            <div className="dashboard-project-grid">
               {shared.map((project: Project) => (
-                <Card key={`shared-${project.id}`} sx={{ height: '220px', display: 'flex', flexDirection: 'column', borderRadius: 3, border: '1px solid', borderColor: 'divider', background: 'linear-gradient(180deg, #ffffff 0%, #fafafa 100%)', '&:hover': { boxShadow: 8, transform: 'translateY(-2px)', transition: 'all 0.2s ease' } }} onClick={() => handleOpenProject(project.id)}>
-                  <CardContent sx={{ flexGrow: 1 }}>
+                <Card key={`shared-${project.id}`} className="dashboard-project-card shared" onClick={() => handleOpenProject(project.id)}>
+                  <CardContent className="dashboard-project-card-content">
                     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-                      <Typography variant="h6" component="h2" gutterBottom noWrap fontWeight={700}>{project.name}</Typography>
-                      <Chip size="small" label="Compartido" />
+                      <div className="dashboard-card-icon">UML</div>
+                      <Chip className="dashboard-role-chip shared" size="small" label="Compartido" />
                     </Stack>
-                    <Typography variant="body2" color="text.secondary" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{project.description || 'Sin descripción'}</Typography>
-                    <Typography variant="caption" display="block" sx={{ mt: 2 }} color="text.secondary">Creado: {new Date(project.created_at).toLocaleDateString()}</Typography>
+                    <Typography className="dashboard-card-title" variant="h6" component="h3" noWrap>{project.name}</Typography>
+                    <Typography className="dashboard-card-description" variant="body2">{project.description || 'Sin descripción disponible'}</Typography>
+                    <Typography className="dashboard-card-date" variant="caption">Creado el {new Date(project.created_at).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })}</Typography>
                   </CardContent>
-                  <CardActions sx={{ px: 2, pb: 2 }}>
-                    <Button size="small" variant="contained" onClick={(e) => { e.stopPropagation(); handleOpenProject(project.id); }}>Abrir diagrama</Button>
-                    <Button size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); navigate(`/generate/${project.id}`); }}>Backend</Button>
-                    <Button size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); navigate(`/generate-frontend/${project.id}`); }}>Flutter</Button>
+                  <CardActions className="dashboard-card-actions">
+                    <Button className="dashboard-open-button" size="small" variant="contained" onClick={(e) => { e.stopPropagation(); handleOpenProject(project.id); }}>Abrir</Button>
+                    <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); navigate(`/generate/${project.id}`); }}>Backend</Button>
+                    <Button size="small" variant="text" onClick={(e) => { e.stopPropagation(); navigate(`/generate-frontend/${project.id}`); }}>Flutter</Button>
                   </CardActions>
                 </Card>
               ))}
-            </Box>
+            </div>
           )}
-        </Box>
+        </section>
 
         {projects.length === 0 && (
           <Box sx={{ textAlign: 'center', py: 6 }}>
@@ -250,7 +278,7 @@ const ProjectDashboard: React.FC = () => {
           </Box>
         )}
 
-        <Fab color="primary" aria-label="add" sx={{ position: 'fixed', bottom: 24, right: 24 }} onClick={() => setOpenDialog(true)}>
+        <Fab className="dashboard-fab" color="primary" aria-label="Crear proyecto" onClick={() => setOpenDialog(true)}>
           <AddIcon />
         </Fab>
 
@@ -277,7 +305,7 @@ const ProjectDashboard: React.FC = () => {
             <Button onClick={handleDeleteProject} color="error" variant="contained" disabled={deleting}>{deleting ? <CircularProgress size={20} /> : 'Eliminar'}</Button>
           </DialogActions>
         </Dialog>
-      </Box>
+      </main>
     </Box>
   );
 };
