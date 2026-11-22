@@ -1,10 +1,15 @@
-import { umlRelationLine } from '../utils/umlRelationLine';
+import { drawRelation, layoutRelations } from '../utils/relationDrawing';
+import { withAssociationClass, type AssociationClass } from '../utils/association';
+import { AssociationEditor } from '../components/diagram/AssociationEditor';
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import * as joint from 'jointjs'
-import { FaPlus } from 'react-icons/fa'
-import { FcReddit, FcDeleteDatabase } from "react-icons/fc"
-import { FiDownload, FiUpload } from 'react-icons/fi';
+import {
+    Plus, Minus, Download, Upload, Save, Image as ImageIcon, Server, Smartphone,
+    Link2, FolderOpen, PanelLeft, PanelLeftClose, Users, History,
+    Bot, Mic, ShieldAlert, X, Trash2, Maximize2, ArrowLeft, Network, Sparkles, RefreshCw,
+    Moon, Sun
+} from 'lucide-react';
 import { saveAs } from 'file-saver';
 import '../styles/DiagramCss.css'
 import AudioIAPage from './AudioIAPage'
@@ -55,6 +60,7 @@ type UMLRelation = {
     originCard?: string;
     destCard?: string;
     verb?: string;
+    associationClass?: AssociationClass;
 };
 type DiagramModel = {
     version: 1;
@@ -63,18 +69,161 @@ type DiagramModel = {
     relations: UMLRelation[];
 };
 
-function measureText(text: string, fontSize: number = 15, fontFamily: string = 'monospace', fontWeight: string = 'bold') {
-    const span = document.createElement('span');
-    span.style.visibility = 'hidden';
-    span.style.fontSize = `${fontSize}px`;
-    span.style.fontFamily = fontFamily;
-    span.style.fontWeight = fontWeight;
-    span.style.whiteSpace = 'pre';
-    document.body.appendChild(span);
-    span.textContent = text;
-    const rect = span.getBoundingClientRect();
-    document.body.removeChild(span);
-    return { width: rect.width, height: rect.height };
+type DockPanel = 'validation' | 'collab' | 'activity' | 'audio' | 'chat';
+type ToastKind = 'success' | 'error' | 'info';
+type ToastItem = { id: number; message: string; kind: ToastKind };
+
+const classCompartments = [
+    { tagName: 'text', selector: 'label' },
+    { tagName: 'text', selector: 'classTitle' },
+    { tagName: 'path', selector: 'classDivider' },
+    { tagName: 'text', selector: 'classMembers' }
+];
+
+let textMetrics: CanvasRenderingContext2D | null = null;
+function measureText(text: string, fontSize = 15, fontFamily = 'monospace', fontWeight = 'bold') {
+    textMetrics ??= document.createElement('canvas').getContext('2d');
+    if (textMetrics) textMetrics.font = fontWeight + ' ' + fontSize + 'px ' + fontFamily;
+    return { width: Math.ceil(textMetrics?.measureText(text).width ?? text.length * fontSize), height: fontSize };
+}
+
+/* ---------------------------------------------------------------------------
+ * Tema visual compartido de las clases UML
+ * Se centraliza aquí para que las clases se vean igual al crearlas, editarlas,
+ * importarlas o recibirlas por colaboración.
+ * ------------------------------------------------------------------------- */
+const CLASS_HEADER_HEIGHT = 38;
+const CLASS_MIN_WIDTH = 224;
+const CLASS_TITLE_FONT = 'Inter, "Segoe UI", system-ui, sans-serif';
+const CLASS_BODY_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const CLASS_COLORS = {
+    body: '#ffffff',
+    stroke: '#d3dceb',
+    strokeSelected: '#6366f1',
+    header: '#eef2ff',
+    headerAccent: '#4f46e5',
+    title: '#1e293b',
+    divider: '#dfe6f3',
+    members: '#475569',
+    badge: '#4f46e5',
+    editBg: '#ffffff',
+    editStroke: '#c7d2fe',
+    editIcon: '#4338ca',
+    deleteBg: '#ffffff',
+    deleteStroke: '#fecaca',
+    deleteIcon: '#dc2626'
+};
+
+const DARK_CLASS_COLORS = {
+    body: '#172033',
+    stroke: '#475569',
+    strokeSelected: '#818cf8',
+    header: '#222c43',
+    headerAccent: '#818cf8',
+    title: '#f1f5f9',
+    divider: '#334155',
+    members: '#cbd5e1',
+    badge: '#6366f1',
+    editBg: '#1e293b',
+    editStroke: '#475569',
+    editIcon: '#a5b4fc',
+    deleteBg: '#1e293b',
+    deleteStroke: '#7f1d1d',
+    deleteIcon: '#f87171'
+};
+
+function getClassColors() {
+    return document.documentElement.dataset.theme === 'dark' ? DARK_CLASS_COLORS : CLASS_COLORS;
+}
+
+function buildClassMarkup(width: number, includeButtons: boolean) {
+    const colors = getClassColors();
+    const markup: any[] = [
+        { tagName: 'rect', selector: 'body' },
+        { tagName: 'rect', selector: 'classHeader' },
+        ...classCompartments,
+        { tagName: 'rect', selector: 'idBg' },
+        { tagName: 'text', selector: 'idBadge' }
+    ];
+    if (includeButtons) {
+        markup.push({
+            tagName: 'g',
+            children: [
+                {
+                    tagName: 'rect', selector: 'editBg', className: 'edit-btn',
+                    attributes: { class: 'edit-btn', x: width - 60, y: 9, width: 22, height: 22, rx: 6, ry: 6, fill: colors.editBg, stroke: colors.editStroke, strokeWidth: 1, cursor: 'pointer' }
+                },
+                {
+                    tagName: 'path', selector: 'editIcon', className: 'edit-btn',
+                    attributes: { class: 'edit-btn', cursor: 'pointer' }
+                },
+                {
+                    tagName: 'rect', selector: 'deleteBg', className: 'delete-btn',
+                    attributes: { class: 'delete-btn', x: width - 32, y: 9, width: 22, height: 22, rx: 6, ry: 6, fill: colors.deleteBg, stroke: colors.deleteStroke, strokeWidth: 1, cursor: 'pointer' }
+                },
+                {
+                    tagName: 'path', selector: 'deleteIcon', className: 'delete-btn',
+                    attributes: { class: 'delete-btn', cursor: 'pointer' }
+                }
+            ]
+        });
+    }
+    return markup;
+}
+
+function buildClassAttrs(name: string, displayId: number, members: string[], width: number) {
+    const colors = getClassColors();
+    return {
+        body: {
+            fill: colors.body,
+            stroke: colors.stroke,
+            strokeWidth: 1.5,
+            rx: 10,
+            ry: 10,
+            filter: { name: 'dropShadow' as const, args: { dx: 0, dy: 4, blur: 8, color: '#0f172a', opacity: 0.1 } }
+        },
+        classHeader: {
+            x: 0, y: 0, width, height: CLASS_HEADER_HEIGHT,
+            fill: colors.header, stroke: 'none', rx: 10, ry: 10
+        },
+        label: { display: 'none' },
+        classTitle: {
+            text: name, x: width / 2, y: 24, textAnchor: 'middle',
+            fontSize: 13, fontWeight: '700', fill: colors.title, fontFamily: CLASS_TITLE_FONT
+        },
+        classDivider: {
+            d: `M 0 ${CLASS_HEADER_HEIGHT} H ${width}`,
+            stroke: colors.divider, strokeWidth: 1
+        },
+        classMembers: {
+            text: members.join('\n'), x: 14, y: CLASS_HEADER_HEIGHT + 22,
+            fontSize: 12, lineHeight: 17, fill: colors.members, fontFamily: CLASS_BODY_FONT
+        },
+        idBg: { x: 10, y: 10, width: 24, height: 18, fill: colors.badge, rx: 5, ry: 5 },
+        idBadge: {
+            text: String(displayId), x: 22, y: 23, fontSize: 11, fontWeight: '700',
+            fill: '#ffffff', textAnchor: 'middle', fontFamily: CLASS_TITLE_FONT
+        },
+        editIcon: {
+            d: `M ${width - 53} 23 L ${width - 46} 16 L ${width - 43} 19 L ${width - 50} 26 Z M ${width - 52} 26 L ${width - 48} 25 L ${width - 53} 27 Z`,
+            fill: 'none',
+            stroke: colors.editIcon,
+            strokeWidth: 1.6,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round'
+        },
+        deleteIcon: {
+            d: `M ${width - 26} 16 L ${width - 16} 26 M ${width - 16} 16 L ${width - 26} 26`,
+            fill: 'none',
+            stroke: colors.deleteIcon,
+            strokeWidth: 1.8,
+            strokeLinecap: 'round'
+        }
+    };
+}
+
+function classNodeHeight(members: number) {
+    return Math.max(112, CLASS_HEADER_HEIGHT + 26 + Math.max(1, members) * 17);
 }
 
 const ConnectedDiagramPage: React.FC = () => {
@@ -85,15 +234,27 @@ const ConnectedDiagramPage: React.FC = () => {
     const [graph, setGraph] = useState<joint.dia.Graph | null>(null);
     const [paper, setPaper] = useState<joint.dia.Paper | null>(null);
     // Refs to avoid stale closures in socket handlers
+    const applyServerUpdate = useRef<(update: unknown) => void>(() => {});
     const graphRef = useRef<joint.dia.Graph | null>(null);
     const paperRef = useRef<joint.dia.Paper | null>(null);
     const [scale, setScale] = useState<number>(1);
     const [classes, setClasses] = useState<ClassType[]>([]);
     const [relations, setRelations] = useState<UMLRelation[]>([]);
-    const [open, setOpen] = useState<boolean>(false);
-    const [openCollab, setOpenCollab] = useState<boolean>(false);
-    const [openActivity, setOpenActivity] = useState<boolean>(false);
-    const [openChatBot, setOpenChatBot] = useState<boolean>(false);
+    const [dock, setDock] = useState<DockPanel | null>(null);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+    const [theme, setTheme] = useState<'light' | 'dark'>(() => (
+        localStorage.getItem('diagram-theme') === 'dark' ? 'dark' : 'light'
+    ));
+    const [projectTitle, setProjectTitle] = useState<string>('');
+    const [toasts, setToasts] = useState<ToastItem[]>([]);
+    const [validationSummary, setValidationSummary] = useState({ total: 0, errors: 0, warnings: 0 });
+    const notify = (message: string, kind: ToastKind = 'info') => {
+        const id = Date.now() + Math.random();
+        setToasts(prev => [...prev, { id, message, kind }]);
+        window.setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4200);
+    };
+    const toggleDock = (panel: DockPanel) => setDock(current => current === panel ? null : panel);
+    const dismissToast = (id: number) => setToasts(prev => prev.filter(t => t.id !== id));
     const [collabDraft, setCollabDraft] = useState<{ name: string; email: string; role: 'editor' | 'vista' }>({ name: '', email: '', role: 'editor' });
     // Colaboradores desde el backend (sincronizados)
     type ServerCollab = { userId: number; name: string; email: string; role: 'editor' | 'vista'; isCreator?: boolean };
@@ -111,7 +272,7 @@ const ConnectedDiagramPage: React.FC = () => {
     const handleUploadImage = (file: File) => {
         // Aquí puedes implementar la lógica para procesar la imagen
         console.log('Imagen subida:', file.name);
-        alert('Imagen subida: ' + file.name);
+        notify(`Imagen subida: ${file.name}`, 'success');
         // TODO: Implementar procesamiento de imagen (OCR, conversión a diagrama, etc.)
     };
 
@@ -119,7 +280,7 @@ const ConnectedDiagramPage: React.FC = () => {
         console.log('Analizando imagen con IA:', file.name);
         try {
             if (!graph || !paper) {
-                alert('El lienzo del diagrama aún no está listo. Intenta nuevamente.');
+                notify('El lienzo del diagrama aún no está listo. Intenta nuevamente.', 'error');
                 return;
             }
 
@@ -200,7 +361,7 @@ const ConnectedDiagramPage: React.FC = () => {
             setShowImportImageModal(false);
         } catch (error) {
             console.error('Error al aplicar resultado de IA:', error);
-            alert('Error al analizar la imagen con IA');
+            notify('No se pudo analizar la imagen con IA. Revisa la consola para más detalles.', 'error');
             try { paper?.unfreeze(); } catch { }
             applyingRemoteRef.current = false;
         }
@@ -227,6 +388,19 @@ const ConnectedDiagramPage: React.FC = () => {
     // Ref reactivo para consultar rol actual dentro de closures (paper.interactive)
     const roleRef = useRef(myRole);
     useEffect(() => { roleRef.current = myRole; }, [myRole]);
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem('diagram-theme', theme);
+    }, [theme]);
+    useEffect(() => {
+        classes.forEach(cls => {
+            if (!cls.element) return;
+            const size = cls.element.size();
+            const members = [...cls.attributes, ...cls.methods];
+            cls.element.attr(buildClassAttrs(cls.name, cls.displayId, members, size.width));
+            (cls.element as any).markup = buildClassMarkup(size.width, myRole === 'creador' || myRole === 'editor');
+        });
+    }, [theme, myRole, classes, paper]);
     // para evitar cargar dos veces desde servidor
     const loadedFromServerRef = useRef<boolean>(false);
     // debounce ref para emisiones de movimiento
@@ -260,6 +434,7 @@ const ConnectedDiagramPage: React.FC = () => {
     // --- Autosave y referencias reactivas (deben declararse después de nextNumber) ---
     const saveDebounceRef = useRef<number | null>(null);
     const classesRef = useRef<ClassType[]>(classes);
+    const [editingRelation, setEditingRelation] = useState<string | null>(null);
     const relationsRef = useRef<UMLRelation[]>(relations);
     const nextNumberRef = useRef<number>(nextNumber);
     // Flag para evitar eco/loops cuando aplicamos cambios remotos
@@ -286,6 +461,45 @@ const ConnectedDiagramPage: React.FC = () => {
             console.log('Not scheduling autosave - conditions not met');
         }
     }, [classes, relations]);
+
+    useEffect(() => {
+        if (!graph) return;
+        const layout = () => layoutRelations(graph, relations, myRole === 'creador' || myRole === 'editor');
+        layout();
+        let frame = 0;
+        const dirty = new Set<number>();
+        const moved = (element: joint.dia.Element) => {
+            dirty.add(Number(element.attr('idBadge/text')));
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                const affected = relations.filter(r => dirty.has(r.fromDisplayId) || dirty.has(r.toDisplayId));
+                layoutRelations(graph, affected, myRole === 'creador' || myRole === 'editor', false);
+                dirty.clear();
+            });
+        };
+        (graph as any).on('change:position change:size', moved);
+        return () => { cancelAnimationFrame(frame); (graph as any).off('change:position change:size', moved); };
+    }, [graph, relations, myRole]);
+
+    useEffect(() => {
+        const includeButtons = roleRef.current === 'creador' || roleRef.current === 'editor';
+        for (const cls of classes) {
+            const element = cls.element;
+            if (!element) continue;
+            const members = [...cls.attributes, ...cls.methods];
+            const { width, height } = element.size();
+            const neededWidth = Math.max(CLASS_MIN_WIDTH, width,
+                measureText(cls.name, 13, CLASS_TITLE_FONT, '700').width + 96,
+                ...members.map(line => measureText(line, 12, CLASS_BODY_FONT, 'normal').width + 30));
+            const neededHeight = Math.max(height, classNodeHeight(members.length));
+            if (neededWidth !== width || neededHeight !== height) {
+                element.resize(neededWidth, neededHeight);
+                (element as any).markup = buildClassMarkup(neededWidth, includeButtons);
+            }
+            element.attr(buildClassAttrs(cls.name, cls.displayId, members, neededWidth));
+        }
+    }, [classes]);
 
     const buildModelForAutosave = (): DiagramModel => {
         const classesNodes: UMLClassNode[] = classesRef.current.map(c => {
@@ -368,8 +582,8 @@ const ConnectedDiagramPage: React.FC = () => {
             const isOrigin = originNum && Number(originNum) === cls.displayId;
             const isDest = destNum && Number(destNum) === cls.displayId;
             if (cls.element) {
-                cls.element.attr('body/stroke', isOrigin || isDest ? '#f39c12' : '#3986d3');
-                cls.element.attr('body/strokeWidth', isOrigin || isDest ? 4 : 2);
+                cls.element.attr('body/stroke', isOrigin || isDest ? CLASS_COLORS.strokeSelected : CLASS_COLORS.stroke);
+                cls.element.attr('body/strokeWidth', isOrigin || isDest ? 2.5 : 1.5);
             }
         });
     }, [originNum, destNum, classes]);
@@ -383,8 +597,8 @@ const ConnectedDiagramPage: React.FC = () => {
             width: '100%',
             height: '100%',
             gridSize: 10,
-            drawGrid: true,
-            background: { color: '#fdfdfd' },
+            drawGrid: { name: 'dot', args: { color: '#d3dceb', thickness: 1.2 } },
+            background: { color: '#fbfcff' },
             // Interactividad dependiente del rol: vista = solo lectura
             interactive: function (this: any) {
                 const canEdit = roleRef.current === 'creador' || roleRef.current === 'editor';
@@ -478,30 +692,79 @@ const ConnectedDiagramPage: React.FC = () => {
         }
 
         paperInstance.on('element:pointerclick', function (cellView: any, evt: any) {
-            const target = evt.target as Element;
-            const isEdit = !!(target && (target as Element).closest && (target as Element).closest('.edit-btn'));
-            const isDelete = !!(target && (target as Element).closest && (target as Element).closest('.delete-btn'));
+            const target = evt.target as any;
+            const isEdit = !!(
+                target?.classList?.contains('edit-btn') ||
+                (target?.closest && target.closest('.edit-btn'))
+            );
+            const isDelete = !!(
+                target?.classList?.contains('delete-btn') ||
+                (target?.closest && target.closest('.delete-btn'))
+            );
 
             if (isEdit) {
                 if (!(roleRef.current === 'creador' || roleRef.current === 'editor')) return;
                 // Abrir modal edición
                 const element = cellView.model;
-                const labelText = element.attr('label/text') as string;
-                const partes = labelText.split('-----------------------');
-                const nombreActual = partes[0]?.trim() || '';
-                const atributosActualLines = partes[1]?.split('\n').map(a => a.trim()).filter(a => a) || [];
-                const metodosActualLines = partes[2]?.split('\n').map(m => m.trim()).filter(m => m) || [];
-                const atributosActual = atributosActualLines.map((line: string) => {
-                    const [n, ...rest] = line.split(':');
-                    return { name: (n || '').trim(), type: (rest.join(':') || '').trim() };
-                });
-                const metodosActual = metodosActualLines.map((line: string) => {
-                    // admite "metodo()" o "metodo(): Tipo"
-                    const namePart = line.replace(/\(.*\)/, '').trim();
-                    const name = namePart.split(':')[0].trim();
-                    const returns = (line.includes(':') ? line.split(':').slice(1).join(':') : 'void').trim();
-                    return { name, returns };
-                });
+                const cls = classesRef.current.find(candidate => candidate.element === element);
+                const titleFromAttrs = element.attr('classTitle/text') as string | undefined;
+                const membersFromAttrs = element.attr('classMembers/text') as string | undefined;
+                const legacyLabel = element.attr('label/text') as string | undefined;
+
+                let nombreActual = cls?.name || (titleFromAttrs || '').trim();
+                let atributosActual: { name: string; type: string }[] = [];
+                let metodosActual: { name: string; returns: string }[] = [];
+
+                if (cls) {
+                    atributosActual = cls.attributes.map((line: string) => {
+                        const [n, ...rest] = line.split(':');
+                        return { name: (n || '').trim(), type: (rest.join(':') || '').trim() };
+                    }).filter(item => item.name);
+                    metodosActual = cls.methods.map((line: string) => {
+                        const namePart = line.replace(/\(.*\)/, '').trim();
+                        const name = namePart.split(':')[0].trim();
+                        const returns = (line.includes(':') ? line.split(':').slice(1).join(':') : 'void').trim();
+                        return { name, returns };
+                    }).filter(item => item.name);
+                } else {
+                    const memberLines = membersFromAttrs
+                        ? membersFromAttrs.split('\n').map(line => line.trim()).filter(Boolean)
+                        : [];
+                    for (const line of memberLines) {
+                        if (/\w+\s*\(.*\)\s*(?::\s*.*)?$/.test(line)) {
+                            const namePart = line.replace(/\(.*\)/, '').trim();
+                            metodosActual.push({
+                                name: namePart.split(':')[0].trim(),
+                                returns: line.includes(':') ? line.split(':').slice(1).join(':').trim() : 'void'
+                            });
+                        } else if (line.includes(':')) {
+                            const [n, ...rest] = line.split(':');
+                            atributosActual.push({ name: n.trim(), type: rest.join(':').trim() || 'Any' });
+                        }
+                    }
+
+                    if (legacyLabel) {
+                        const partes = legacyLabel.split('-----------------------');
+                        if (!nombreActual) nombreActual = (partes[0] || '').trim();
+                        const attrsLines = (partes[1] || '').split('\n').map(line => line.trim()).filter(Boolean);
+                        const methodsLines = (partes[2] || '').split('\n').map(line => line.trim()).filter(Boolean);
+                        if (!atributosActual.length) {
+                            atributosActual = attrsLines.map((line: string) => {
+                                const [n, ...rest] = line.split(':');
+                                return { name: (n || '').trim(), type: (rest.join(':') || 'Any').trim() };
+                            }).filter(item => item.name);
+                        }
+                        if (!metodosActual.length) {
+                            metodosActual = methodsLines.map((line: string) => {
+                                const namePart = line.replace(/\(.*\)/, '').trim();
+                                return {
+                                    name: namePart.split(':')[0].trim(),
+                                    returns: (line.includes(':') ? line.split(':').slice(1).join(':') : 'void').trim()
+                                };
+                            }).filter(item => item.name);
+                        }
+                    }
+                }
 
                 setEditModal({
                     visible: true,
@@ -561,6 +824,9 @@ const ConnectedDiagramPage: React.FC = () => {
             const target = evt.target as Element;
             const isDeleteRelation = !!(target && (target as Element).closest && (target as Element).closest('.delete-relation-btn'));
 
+            if (!isDeleteRelation && roleRef.current !== 'vista' && relationsRef.current.some(r => r.id === String(linkView.model.id) && r.type === 'asociacion')) {
+                setEditingRelation(String(linkView.model.id));
+            }
             if (isDeleteRelation) {
                 // Verificar permisos
                 if (!(roleRef.current === 'creador' || roleRef.current === 'editor')) return;
@@ -582,10 +848,7 @@ const ConnectedDiagramPage: React.FC = () => {
                             suppressLinkEmitRef.current = false;
 
                             // Eliminar del estado de relaciones
-                            setRelations(prev => prev.filter(r =>
-                                !((r.fromDisplayId === sourceClass.displayId && r.toDisplayId === targetClass.displayId) ||
-                                    (r.fromDisplayId === targetClass.displayId && r.toDisplayId === sourceClass.displayId))
-                            ));
+                            setRelations(prev => prev.filter(r => r.id !== String(link.id)));
 
                             // Registrar actividad y broadcast
                             const pidNum = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
@@ -608,6 +871,7 @@ const ConnectedDiagramPage: React.FC = () => {
                                         diagramData: {
                                             fromDisplayId: sourceClass.displayId,
                                             toDisplayId: targetClass.displayId,
+                                            relationId: String(link.id),
                                             fromName: sourceClass.name,
                                             toName: targetClass.name
                                         },
@@ -627,7 +891,7 @@ const ConnectedDiagramPage: React.FC = () => {
         });
 
         // Listen for remote diagram updates
-        socketService.on('diagram-updated', (data: any) => {
+        const receiveDiagramUpdate = (data: any) => {
             try {
                 console.log('Received diagram update:', data);
                 if (!data) {
@@ -787,6 +1051,11 @@ const ConnectedDiagramPage: React.FC = () => {
                         }
                         return;
                     }
+                    if (data.changeType === 'edit_relation' && incoming?.relation) {
+                        const updated = incoming.relation as UMLRelation;
+                        setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        return;
+                    }
                     // Fast-path create_relation: add a single link if possible
                     if (data.changeType === 'create_relation' && incoming && typeof incoming === 'object') {
                         try {
@@ -807,23 +1076,12 @@ const ConnectedDiagramPage: React.FC = () => {
                         try {
                             applyingRemoteRef.current = true;
                             pInst.freeze();
-                            const fromDisplayId = (incoming as any).fromDisplayId as number | undefined;
-                            const toDisplayId = (incoming as any).toDisplayId as number | undefined;
-                            if (typeof fromDisplayId === 'number' && typeof toDisplayId === 'number') {
-                                // Update state
-                                setRelations(prev => prev.filter(r => !(r.fromDisplayId === fromDisplayId && r.toDisplayId === toDisplayId)));
-                                // Remove the specific link from the graph
-                                try {
-                                    const fromEl = classesRef.current.find(c => c.displayId === fromDisplayId)?.element as any;
-                                    const toEl = classesRef.current.find(c => c.displayId === toDisplayId)?.element as any;
-                                    if (fromEl && toEl) {
-                                        const links = (gInst as any).getLinks ? (gInst as any).getLinks() : [];
-                                        links.forEach((l: any) => {
-                                            const sId = l.get('source')?.id; const tId = l.get('target')?.id;
-                                            if (sId === fromEl.id && tId === toEl.id) l.remove();
-                                        });
-                                    }
-                                } catch { }
+                            const { relationId, fromDisplayId, toDisplayId } = incoming;
+                            const matches = relationsRef.current.filter(r => r.fromDisplayId === fromDisplayId && r.toDisplayId === toDisplayId);
+                            const id = relationId ?? (matches.length === 1 ? matches[0].id : undefined);
+                            if (id) {
+                                gInst.getCell(id)?.remove();
+                                setRelations(prev => prev.filter(r => r.id !== id));
                             }
                         } catch (e) { console.error('Error applying delete_relation:', e); }
                         finally {
@@ -856,26 +1114,9 @@ const ConnectedDiagramPage: React.FC = () => {
                                 let maxLineWidth = 0; lines.forEach(line => { const m = measureText(line, fontSize); if (m.width > maxLineWidth) maxLineWidth = m.width; });
                                 width = Math.max(220, maxLineWidth + paddingX); height = fontSize * lines.length + paddingY;
                             }
-                            cls.element.attr({
-                                label: { text: labelText, fontWeight: 'bold', fontSize: 12, fill: '#2477c3', fontFamily: 'monospace', xAlignment: 'middle' },
-                                idBg: { x: 10, y: 10, width: 26, height: 18, fill: '#2477c3', rx: 4, ry: 4 },
-                                idBadge: { text: String(displayId), x: 23, y: 23, fontSize: 12, fontWeight: 'bold', fill: '#ffffff', textAnchor: 'middle' }
-                            });
                             cls.element.resize(width!, height!);
-                            // reubicar botones
-                            const baseMarkup: any[] = [
-                                { tagName: 'rect', selector: 'body' },
-                                { tagName: 'text', selector: 'label' },
-                                { tagName: 'rect', selector: 'idBg' },
-                                { tagName: 'text', selector: 'idBadge' },
-                                {
-                                    tagName: 'g', children: [
-                                        { tagName: 'text', selector: 'editIcon', className: 'edit-btn', attributes: { class: 'edit-btn', x: (width! - 55), y: 22, fontSize: 20, fill: '#007bff', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '⚙️' },
-                                        { tagName: 'text', selector: 'deleteIcon', className: 'delete-btn', attributes: { class: 'delete-btn', x: (width! - 30), y: 22, fontSize: 20, fill: '#dc3545', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '❌' }
-                                    ]
-                                }
-                            ];
-                            (cls.element as any).markup = baseMarkup;
+                            cls.element.attr(buildClassAttrs(newName, displayId, [...newAttrs.map(a => `${a.name}: ${a.type}`), ...newMethods.map(m => `${m.name}(): ${m.returns}`)], width!));
+                            (cls.element as any).markup = buildClassMarkup(width!, roleRef.current === 'creador' || roleRef.current === 'editor');
                             clampElementInside(cls.element);
                             // actualizar estado
                             const newAttrsText = newAttrs.map(a => `${a.name}: ${a.type}`);
@@ -915,56 +1156,6 @@ const ConnectedDiagramPage: React.FC = () => {
                             setRelations(prev => prev.filter(r => r.fromDisplayId !== displayId && r.toDisplayId !== displayId));
                         } catch (e) { console.error('Error applying delete_element:', e); }
                         finally {
-                            try { pInst.unfreeze(); } catch { }
-                            applyingRemoteRef.current = false;
-                        }
-                        return;
-                    }
-
-                    // Fast-path delete_relation: remove only specific relation
-                    if (data.changeType === 'delete_relation' && incoming && typeof incoming === 'object') {
-                        try {
-                            applyingRemoteRef.current = true;
-                            const fromDisplayId = (incoming as any).fromDisplayId as number | undefined;
-                            const toDisplayId = (incoming as any).toDisplayId as number | undefined;
-
-                            if (fromDisplayId == null || toDisplayId == null) return;
-
-                            // Find the classes
-                            const sourceClass = classesRef.current.find(c => c.displayId === fromDisplayId);
-                            const targetClass = classesRef.current.find(c => c.displayId === toDisplayId);
-
-                            if (!sourceClass?.element || !targetClass?.element) return;
-
-                            pInst.freeze();
-
-                            // Find and remove the link from graph
-                            try {
-                                suppressLinkEmitRef.current = true;
-                                const links = (gInst as any).getLinks ? (gInst as any).getLinks() : [];
-                                const sourceId = (sourceClass.element as any).id;
-                                const targetId = (targetClass.element as any).id;
-
-                                links.forEach((l: any) => {
-                                    const sourceElementId = l.get('source')?.id;
-                                    const targetElementId = l.get('target')?.id;
-                                    if ((sourceElementId === sourceId && targetElementId === targetId) ||
-                                        (sourceElementId === targetId && targetElementId === sourceId)) {
-                                        l.remove();
-                                    }
-                                });
-                                suppressLinkEmitRef.current = false;
-                            } catch { }
-
-                            // Update relations state
-                            setRelations(prev => prev.filter(r =>
-                                !((r.fromDisplayId === fromDisplayId && r.toDisplayId === toDisplayId) ||
-                                    (r.fromDisplayId === toDisplayId && r.toDisplayId === fromDisplayId))
-                            ));
-
-                        } catch (e) {
-                            console.error('Error applying delete_relation:', e);
-                        } finally {
                             try { pInst.unfreeze(); } catch { }
                             applyingRemoteRef.current = false;
                         }
@@ -1102,6 +1293,11 @@ const ConnectedDiagramPage: React.FC = () => {
                         }
                         return;
                     }
+                    if (data.changeType === 'edit_relation' && incoming?.relation) {
+                        const updated = incoming.relation as UMLRelation;
+                        setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        return;
+                    }
                     // Fast-path create_relation: add a single link if possible
                     if (data.changeType === 'create_relation' && incoming && typeof incoming === 'object') {
                         try {
@@ -1141,26 +1337,9 @@ const ConnectedDiagramPage: React.FC = () => {
                                 let maxLineWidth = 0; lines.forEach(line => { const m = measureText(line, fontSize); if (m.width > maxLineWidth) maxLineWidth = m.width; });
                                 width = Math.max(220, maxLineWidth + paddingX); height = fontSize * lines.length + paddingY;
                             }
-                            cls.element.attr({
-                                label: { text: labelText, fontWeight: 'bold', fontSize: 12, fill: '#2477c3', fontFamily: 'monospace', xAlignment: 'middle' },
-                                idBg: { x: 10, y: 10, width: 26, height: 18, fill: '#2477c3', rx: 4, ry: 4 },
-                                idBadge: { text: String(displayId), x: 23, y: 23, fontSize: 12, fontWeight: 'bold', fill: '#ffffff', textAnchor: 'middle' }
-                            });
                             cls.element.resize(width!, height!);
-                            // reubicar botones
-                            const baseMarkup: any[] = [
-                                { tagName: 'rect', selector: 'body' },
-                                { tagName: 'text', selector: 'label' },
-                                { tagName: 'rect', selector: 'idBg' },
-                                { tagName: 'text', selector: 'idBadge' },
-                                {
-                                    tagName: 'g', children: [
-                                        { tagName: 'text', selector: 'editIcon', className: 'edit-btn', attributes: { class: 'edit-btn', x: (width! - 55), y: 22, fontSize: 20, fill: '#007bff', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '⚙️' },
-                                        { tagName: 'text', selector: 'deleteIcon', className: 'delete-btn', attributes: { class: 'delete-btn', x: (width! - 30), y: 22, fontSize: 20, fill: '#dc3545', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '❌' }
-                                    ]
-                                }
-                            ];
-                            (cls.element as any).markup = baseMarkup;
+                            cls.element.attr(buildClassAttrs(newName, displayId, [...newAttrs.map(a => `${a.name}: ${a.type}`), ...newMethods.map(m => `${m.name}(): ${m.returns}`)], width!));
+                            (cls.element as any).markup = buildClassMarkup(width!, roleRef.current === 'creador' || roleRef.current === 'editor');
                             clampElementInside(cls.element);
                             // actualizar estado
                             const newAttrsText = newAttrs.map(a => `${a.name}: ${a.type}`);
@@ -1212,7 +1391,9 @@ const ConnectedDiagramPage: React.FC = () => {
                 console.error('Error applying remote diagram update:', err);
                 applyingRemoteRef.current = false;
             }
-        });
+        };
+        applyServerUpdate.current = receiveDiagramUpdate;
+        socketService.on('diagram-updated', receiveDiagramUpdate);
 
         // Cursor moved events (optional visualization)
         socketService.on('cursor-moved', () => {
@@ -1228,12 +1409,12 @@ const ConnectedDiagramPage: React.FC = () => {
                 const el = cls?.element;
                 if (!el) return;
                 const orig = { stroke: el.attr('body/stroke'), width: el.attr('body/strokeWidth') } as any;
-                el.attr('body/stroke', '#f39c12');
-                el.attr('body/strokeWidth', 4);
+                el.attr('body/stroke', CLASS_COLORS.strokeSelected);
+                el.attr('body/strokeWidth', 2.5);
                 setTimeout(() => {
                     try {
-                        el.attr('body/stroke', orig.stroke || '#3986d3');
-                        el.attr('body/strokeWidth', orig.width || 2);
+                        el.attr('body/stroke', orig.stroke || CLASS_COLORS.stroke);
+                        el.attr('body/strokeWidth', orig.width || 1.5);
                     } catch { }
                 }, 300);
             } catch { }
@@ -1278,24 +1459,9 @@ const ConnectedDiagramPage: React.FC = () => {
     const ensureClassMarkup = (element: joint.dia.Element, includeButtons: boolean = true) => {
         try {
             // mantener tamaño actual
-            const size = (element as any).size ? (element as any).size() : { width: 220, height: 140 };
-            const width = size.width || 220;
-            // reinyectar botones y badges para edición/eliminación e id
-            const base: any[] = [
-                { tagName: 'rect', selector: 'body' },
-                { tagName: 'text', selector: 'label' },
-                { tagName: 'rect', selector: 'idBg' },
-                { tagName: 'text', selector: 'idBadge' }
-            ];
-            if (includeButtons) {
-                base.push({
-                    tagName: 'g', children: [
-                        { tagName: 'text', selector: 'editIcon', className: 'edit-btn', attributes: { class: 'edit-btn', x: width - 55, y: 22, fontSize: 20, fill: '#007bff', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '⚙️' },
-                        { tagName: 'text', selector: 'deleteIcon', className: 'delete-btn', attributes: { class: 'delete-btn', x: width - 30, y: 22, fontSize: 20, fill: '#dc3545', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '❌' }
-                    ]
-                });
-            }
-            (element as any).markup = base;
+            const size = (element as any).size ? (element as any).size() : { width: CLASS_MIN_WIDTH, height: 140 };
+            const width = size.width || CLASS_MIN_WIDTH;
+            (element as any).markup = buildClassMarkup(width, includeButtons);
         } catch { }
     };
 
@@ -1494,13 +1660,14 @@ const ConnectedDiagramPage: React.FC = () => {
             }
             // Actualizar relaciones solo para ids inválidos (no para duplicados)
             const classIds = new Set(classes.map(c => c.displayId));
+            const names = new Map(classes.map(c => [c.displayId, c.name]));
             const normalizedRelations: UMLRelation[] = relations
                 .map(r => {
                     let from = r.fromDisplayId;
                     let to = r.toDisplayId;
                     if (invalidMapping.has(from)) from = invalidMapping.get(from)!;
                     if (invalidMapping.has(to)) to = invalidMapping.get(to)!;
-                    return { ...r, fromDisplayId: from, toDisplayId: to };
+                    return withAssociationClass({ ...r, fromDisplayId: from, toDisplayId: to }, names.get(from) ?? '', names.get(to) ?? '');
                 })
                 .filter(r => classIds.has(r.fromDisplayId) && classIds.has(r.toDisplayId));
 
@@ -1577,33 +1744,8 @@ const ConnectedDiagramPage: React.FC = () => {
 
             console.log(`Element ${node.name} positioned at (${node.position.x}, ${node.position.y}) with size ${width}x${height}`);
 
-            rect.attr({
-                body: {
-                    fill: '#fff', stroke: '#3986d3', strokeWidth: 2, rx: 20, ry: 20,
-                    filter: { name: 'dropShadow', args: { dx: 0, dy: 2, blur: 2, color: '#3986d3', opacity: 0.15 } }
-                },
-                label: { text: labelText, fontWeight: 'bold', fontSize, fill: '#2477c3', fontFamily: 'monospace', xAlignment: 'middle' },
-                idBg: { x: 10, y: 10, width: 26, height: 18, fill: '#2477c3', rx: 4, ry: 4 },
-                idBadge: { text: String(node.displayId), x: 23, y: 23, fontSize: 12, fontWeight: 'bold', fill: '#ffffff', textAnchor: 'middle' }
-            });
-
-            const baseMarkup: any[] = [
-                { tagName: 'rect', selector: 'body' },
-                { tagName: 'text', selector: 'label' },
-                { tagName: 'rect', selector: 'idBg' },
-                { tagName: 'text', selector: 'idBadge' }
-            ];
-
-            if (includeButtons) {
-                baseMarkup.push({
-                    tagName: 'g', children: [
-                        { tagName: 'text', selector: 'editIcon', className: 'edit-btn', attributes: { class: 'edit-btn', x: width - 55, y: 22, fontSize: 20, fill: '#007bff', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '⚙️' },
-                        { tagName: 'text', selector: 'deleteIcon', className: 'delete-btn', attributes: { class: 'delete-btn', x: width - 30, y: 22, fontSize: 20, fill: '#dc3545', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '❌' }
-                    ]
-                });
-            }
-
-            rect.markup = baseMarkup;
+            rect.attr(buildClassAttrs(node.name, node.displayId, node.attributes.map(a => `${a.name}: ${a.type}`), width));
+            rect.markup = buildClassMarkup(width, includeButtons);
 
             // Add to graph and verify
             try {
@@ -1652,86 +1794,7 @@ const ConnectedDiagramPage: React.FC = () => {
             }
             console.log('Creating relation from', rel.fromDisplayId, 'to', rel.toDisplayId);
 
-            const link = new joint.shapes.standard.Link({ id: rel.id });
-            link.source(origenEl);
-            link.target(destinoEl);
-            link.attr({ line: umlRelationLine(rel.type) });
-            if (rel.type === 'asociacion') {
-                const labels: any[] = [];
-                if (rel.originCard) labels.push({ position: 0.15, attrs: { text: { text: rel.originCard, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-                if (rel.destCard) labels.push({ position: 0.85, attrs: { text: { text: rel.destCard, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-                if (rel.verb) labels.push({ position: 0.5, attrs: { text: { text: rel.verb, fill: '#111', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#fff', stroke: '#e5e7eb', strokeWidth: 1, rx: 6, ry: 6, opacity: 0.9 } } });
-
-                // Agregar botón de eliminación para usuarios con permisos
-                if (includeButtons) {
-                    labels.push({
-                        position: rel.verb ? 0.35 : 0.5,
-                        attrs: {
-                            text: {
-                                text: '❌',
-                                fill: '#dc3545',
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                cursor: 'pointer'
-                            },
-                            rect: {
-                                fill: '#ffffff',
-                                stroke: '#dc3545',
-                                strokeWidth: 1,
-                                rx: 8,
-                                ry: 8,
-                                opacity: 0.9,
-                                cursor: 'pointer'
-                            }
-                        },
-                        markup: [
-                            { tagName: 'rect', selector: 'rect' },
-                            { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                        ]
-                    });
-                }
-
-                try { link.labels(labels); } catch { }
-            } else {
-                // Para otros tipos de relación, solo agregar botón de eliminación
-                if (includeButtons) {
-                    try {
-                        link.labels([{
-                            position: 0.5,
-                            attrs: {
-                                text: {
-                                    text: '❌',
-                                    fill: '#dc3545',
-                                    fontSize: 14,
-                                    fontWeight: 'bold',
-                                    cursor: 'pointer'
-                                },
-                                rect: {
-                                    fill: '#ffffff',
-                                    stroke: '#dc3545',
-                                    strokeWidth: 1,
-                                    rx: 8,
-                                    ry: 8,
-                                    opacity: 0.9,
-                                    cursor: 'pointer'
-                                }
-                            },
-                            markup: [
-                                { tagName: 'rect', selector: 'rect' },
-                                { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                            ]
-                        }]);
-                    } catch { }
-                }
-            }
-            link.connector('smooth');
-
-            try {
-                link.addTo(g);
-                console.log(`Relation ${rel.type} added to graph successfully`);
-            } catch (err) {
-                console.error('Error adding relation to graph:', err);
-            }
+            drawRelation(rel, g, origenEl, destinoEl, includeButtons);
         }
 
         console.log('renderFromModel completed. Total elements in graph:', g.getElements().length);
@@ -1763,22 +1826,8 @@ const ConnectedDiagramPage: React.FC = () => {
         const rect = new joint.shapes.standard.Rectangle();
         rect.position(node.position.x, node.position.y);
         rect.resize(width, height);
-        rect.attr({
-            body: { fill: '#fff', stroke: '#3986d3', strokeWidth: 2, rx: 20, ry: 20, filter: { name: 'dropShadow', args: { dx: 0, dy: 2, blur: 2, color: '#3986d3', opacity: 0.15 } } },
-            label: { text: labelText, fontWeight: 'bold', fontSize, fill: '#2477c3', fontFamily: 'monospace', xAlignment: 'middle' },
-            idBg: { x: 10, y: 10, width: 26, height: 18, fill: '#2477c3', rx: 4, ry: 4 },
-            idBadge: { text: String(node.displayId), x: 23, y: 23, fontSize: 12, fontWeight: 'bold', fill: '#ffffff', textAnchor: 'middle' }
-        });
-        const baseMarkup: any[] = [{ tagName: 'rect', selector: 'body' }, { tagName: 'text', selector: 'label' }, { tagName: 'rect', selector: 'idBg' }, { tagName: 'text', selector: 'idBadge' }];
-        if (includeButtons) {
-            baseMarkup.push({
-                tagName: 'g', children: [
-                    { tagName: 'text', selector: 'editIcon', className: 'edit-btn', attributes: { class: 'edit-btn', x: width - 55, y: 22, fontSize: 20, fill: '#007bff', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '⚙️' },
-                    { tagName: 'text', selector: 'deleteIcon', className: 'delete-btn', attributes: { class: 'delete-btn', x: width - 30, y: 22, fontSize: 20, fill: '#dc3545', fontWeight: 'bold', textAnchor: 'middle', cursor: 'pointer' }, textContent: '❌' }
-                ]
-            });
-        }
-        rect.markup = baseMarkup;
+        rect.attr(buildClassAttrs(node.name, node.displayId, [...node.attributes.map(a => `${a.name}: ${a.type}`), ...node.methods.map(m => `${m.name}(): ${m.returns}`)], width));
+        rect.markup = buildClassMarkup(width, includeButtons);
         rect.addTo(g);
         clampElementInside(rect);
         return {
@@ -1798,81 +1847,10 @@ const ConnectedDiagramPage: React.FC = () => {
         const origenEl = classesRef.current.find(c => c.displayId === rel.fromDisplayId)?.element;
         const destinoEl = classesRef.current.find(c => c.displayId === rel.toDisplayId)?.element;
         if (!origenEl || !destinoEl) return false;
-        const link = new joint.shapes.standard.Link({ id: rel.id });
-        link.source(origenEl);
-        link.target(destinoEl);
-        link.attr({ line: umlRelationLine(rel.type) });
-        if (rel.type === 'asociacion') {
-            const labels: any[] = [];
-            if (rel.originCard) labels.push({ position: 0.15, attrs: { text: { text: rel.originCard, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-            if (rel.destCard) labels.push({ position: 0.85, attrs: { text: { text: rel.destCard, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-            if (rel.verb) labels.push({ position: 0.5, attrs: { text: { text: rel.verb, fill: '#111', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#fff', stroke: '#e5e7eb', strokeWidth: 1, rx: 6, ry: 6, opacity: 0.9 } } });
-
-            // Agregar botón de eliminación para usuarios con permisos
-            if (myRole === 'creador' || myRole === 'editor') {
-                labels.push({
-                    position: rel.verb ? 0.35 : 0.5,
-                    attrs: {
-                        text: {
-                            text: '❌',
-                            fill: '#dc3545',
-                            fontSize: 14,
-                            fontWeight: 'bold',
-                            cursor: 'pointer'
-                        },
-                        rect: {
-                            fill: '#ffffff',
-                            stroke: '#dc3545',
-                            strokeWidth: 1,
-                            rx: 8,
-                            ry: 8,
-                            opacity: 0.9,
-                            cursor: 'pointer'
-                        }
-                    },
-                    markup: [
-                        { tagName: 'rect', selector: 'rect' },
-                        { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                    ]
-                });
-            }
-
-            try { link.labels(labels); } catch { }
-        } else {
-            // Para otros tipos de relación, solo agregar botón de eliminación
-            if (myRole === 'creador' || myRole === 'editor') {
-                try {
-                    link.labels([{
-                        position: 0.5,
-                        attrs: {
-                            text: {
-                                text: '❌',
-                                fill: '#dc3545',
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                cursor: 'pointer'
-                            },
-                            rect: {
-                                fill: '#ffffff',
-                                stroke: '#dc3545',
-                                strokeWidth: 1,
-                                rx: 8,
-                                ry: 8,
-                                opacity: 0.9,
-                                cursor: 'pointer'
-                            }
-                        },
-                        markup: [
-                            { tagName: 'rect', selector: 'rect' },
-                            { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                        ]
-                    }]);
-                } catch { }
-            }
-        }
-        link.connector('smooth');
-        try { link.addTo(g); } catch { }
-        setRelations(prev => [...prev, rel]);
+        if (g.getCell(rel.id)) return true;
+        const complete = withAssociationClass(rel, classesRef.current.find(c => c.element === origenEl)!.name, classesRef.current.find(c => c.element === destinoEl)!.name);
+        drawRelation(complete, g, origenEl, destinoEl, roleRef.current !== 'vista');
+        setRelations(prev => prev.some(item => item.id === rel.id) ? prev : [...prev, complete]);
         return true;
     };
 
@@ -1977,11 +1955,11 @@ const ConnectedDiagramPage: React.FC = () => {
                             const toCls = classesRef.current.find(c => (c.element as any)?.id === targetId);
                             if (fromCls && toCls) {
                                 // actualiza estado local sin re-render total
-                                setRelations(prev => prev.filter(r => !(r.fromDisplayId === fromCls.displayId && r.toDisplayId === toCls.displayId)));
+                                setRelations(prev => prev.filter(r => r.id !== String(cell.id)));
                                 const payload: DiagramUpdate = {
                                     projectId: pid,
                                     userId: Number(localStorage.getItem('userId') || 0),
-                                    diagramData: { fromDisplayId: fromCls.displayId, toDisplayId: toCls.displayId },
+                                    diagramData: { relationId: String(cell.id), fromDisplayId: fromCls.displayId, toDisplayId: toCls.displayId },
                                     changeType: 'delete_relation',
                                     elementId: undefined,
                                     timestamp: new Date().toISOString()
@@ -2012,7 +1990,8 @@ const ConnectedDiagramPage: React.FC = () => {
                 }
             } catch { }
         };
-        const onLinkChange = (cell: any) => {
+        const onLinkChange = (cell: any, _value: unknown, options?: {layoutOnly?: boolean}) => {
+            if (options?.layoutOnly) return;
             try {
                 if (applyingRemoteRef.current) return;
                 if (cell && typeof cell.isLink === 'function' && cell.isLink()) {
@@ -2121,110 +2100,20 @@ const ConnectedDiagramPage: React.FC = () => {
 
         const labelText = `${name}\n-----------------------\n${attributes.join('\n')}`;
         const fontSize = 12;
-        const paddingX = 20;
-        const paddingY = 30;
         const lines = labelText.split('\n');
         let maxLineWidth = 0;
         lines.forEach(line => {
             const { width } = measureText(line, fontSize);
             if (width > maxLineWidth) maxLineWidth = width;
         });
-        const width = Math.max(220, maxLineWidth + paddingX);
-        const height = fontSize * lines.length + paddingY;
+        const width = Math.max(CLASS_MIN_WIDTH, maxLineWidth + 40);
+        const height = classNodeHeight(attributes.length + methods.length);
 
         const rect = new joint.shapes.standard.Rectangle();
         rect.position(x, y);
         rect.resize(width, height);
-        rect.attr({
-            body: {
-                fill: '#fff',
-                stroke: '#3986d3',
-                strokeWidth: 2,
-                rx: 20,
-                ry: 20,
-                filter: {
-                    name: 'dropShadow',
-                    args: {
-                        dx: 0,
-                        dy: 2,
-                        blur: 2,
-                        color: '#3986d3',
-                        opacity: 0.15
-                    }
-                }
-            },
-            label: {
-                text: labelText,
-                fontWeight: 'bold',
-                fontSize: fontSize,
-                fill: '#2477c3',
-                fontFamily: 'monospace',
-                xAlignment: 'middle'
-            },
-            idBg: {
-                x: 10,
-                y: 10,
-                width: 26,
-                height: 18,
-                fill: '#2477c3',
-                rx: 4,
-                ry: 4
-            },
-            idBadge: {
-                text: String(displayId),
-                x: 23,
-                y: 23,
-                fontSize: 12,
-                fontWeight: 'bold',
-                fill: '#ffffff',
-                textAnchor: 'middle'
-            }
-        });
-
-        // Botones SVG editar y eliminar
-        rect.markup = [
-            { tagName: 'rect', selector: 'body' },
-            { tagName: 'text', selector: 'label' },
-            { tagName: 'rect', selector: 'idBg' },
-            { tagName: 'text', selector: 'idBadge' },
-            {
-                tagName: 'g',
-                children: [
-                    {
-                        tagName: 'text',
-                        selector: 'editIcon',
-                        className: 'edit-btn',
-                        attributes: {
-                            class: 'edit-btn',
-                            x: width - 55,
-                            y: 22,
-                            fontSize: 20,
-                            fill: '#007bff',
-                            fontWeight: 'bold',
-                            textAnchor: 'middle',
-                            cursor: 'pointer',
-                        },
-                        textContent: '⚙️'
-                    },
-                    {
-                        tagName: 'text',
-                        selector: 'deleteIcon',
-                        className: 'delete-btn',
-                        attributes: {
-                            class: 'delete-btn',
-                            x: width - 30,
-                            y: 22,
-                            fontSize: 20,
-                            fill: '#dc3545',
-                            fontWeight: 'bold',
-                            textAnchor: 'middle',
-                            cursor: 'pointer',
-                        },
-                        textContent: '❌'
-                    }
-                ]
-            }
-        ];
+        rect.attr(buildClassAttrs(name, displayId, [...attributes, ...methods], width));
+        rect.markup = buildClassMarkup(width, true);
 
         rect.addTo(graph);
         clampElementInside(rect);
@@ -2254,182 +2143,16 @@ const ConnectedDiagramPage: React.FC = () => {
         const destino = classes.find(cls => cls.displayId === Number(destNum));
         if (!origen?.element || !destino?.element) return;
 
-        // Si ya existe una relación entre estas dos clases (en cualquier dirección), eliminarla para conservar solo la última
-        try {
-            const links = (graph as any).getLinks ? (graph as any).getLinks() : [];
-            const aId = (origen.element as any).id;
-            const bId = (destino.element as any).id;
-            links.forEach((l: any) => {
-                const sId = l.get('source')?.id;
-                const tId = l.get('target')?.id;
-                if ((sId === aId && tId === bId) || (sId === bId && tId === aId)) {
-                    l.remove();
-                }
-            });
-        } catch { }
-
-        const link = new joint.shapes.standard.Link();
-        link.source(origen.element);
-        link.target(destino.element);
-
-        link.attr({ line: umlRelationLine(relationType) });
-        // Etiquetas: SOLO para Asociación (cardinalidades y verbo)
-        if (relationType === 'asociacion') {
-            const originLabelText = originCard;
-            const destLabelText = destCard;
-            try {
-                const labels: any[] = [
-                    {
-                        position: 0.15,
-                        attrs: {
-                            text: { text: originLabelText, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' },
-                            rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 }
-                        }
-                    },
-                    {
-                        position: 0.85,
-                        attrs: {
-                            text: { text: destLabelText, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' },
-                            rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 }
-                        }
-                    }
-                ];
-                if (relationVerb && relationVerb.trim()) {
-                    labels.push({
-                        position: 0.5,
-                        attrs: {
-                            text: { text: relationVerb.trim(), fill: '#111', fontSize: 12, fontWeight: 'bold' },
-                            rect: { fill: '#fff', stroke: '#e5e7eb', strokeWidth: 1, rx: 6, ry: 6, opacity: 0.9 }
-                        }
-                    });
-                }
-
-                // Agregar botón de eliminación para usuarios con permisos
-                if (myRole === 'creador' || myRole === 'editor') {
-                    labels.push({
-                        position: relationVerb && relationVerb.trim() ? 0.35 : 0.5,
-                        attrs: {
-                            text: {
-                                text: '❌',
-                                fill: '#dc3545',
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                cursor: 'pointer'
-                            },
-                            rect: {
-                                fill: '#ffffff',
-                                stroke: '#dc3545',
-                                strokeWidth: 1,
-                                rx: 8,
-                                ry: 8,
-                                opacity: 0.9,
-                                cursor: 'pointer'
-                            }
-                        },
-                        markup: [
-                            { tagName: 'rect', selector: 'rect' },
-                            { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                        ]
-                    });
-                }
-
-                link.labels(labels);
-            } catch (e) {
-                try {
-                    // @ts-ignore
-                    link.appendLabel({ position: 0.15, attrs: { text: { text: originLabelText, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-                    // @ts-ignore
-                    link.appendLabel({ position: 0.85, attrs: { text: { text: destLabelText, fill: '#0b132b', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#ffffff', stroke: '#d0d7de', strokeWidth: 1, rx: 4, ry: 4, opacity: 0.9 } } });
-                    if (relationVerb && relationVerb.trim()) {
-                        // @ts-ignore
-                        link.appendLabel({ position: 0.5, attrs: { text: { text: relationVerb.trim(), fill: '#111', fontSize: 12, fontWeight: 'bold' }, rect: { fill: '#fff', stroke: '#e5e7eb', strokeWidth: 1, rx: 6, ry: 6, opacity: 0.9 } } });
-                    }
-                    // Agregar botón de eliminación en el catch también
-                    if (myRole === 'creador' || myRole === 'editor') {
-                        // @ts-ignore
-                        link.appendLabel({
-                            position: relationVerb && relationVerb.trim() ? 0.35 : 0.5,
-                            attrs: {
-                                text: { text: '❌', fill: '#dc3545', fontSize: 14, fontWeight: 'bold', cursor: 'pointer' },
-                                rect: { fill: '#ffffff', stroke: '#dc3545', strokeWidth: 1, rx: 8, ry: 8, opacity: 0.9, cursor: 'pointer' }
-                            },
-                            markup: [
-                                { tagName: 'rect', selector: 'rect' },
-                                { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                            ]
-                        });
-                    }
-                } catch { }
-            }
-        } else {
-            // Para otros tipos de relación (herencia, agregación, composición), solo agregar botón de eliminación
-            if (myRole === 'creador' || myRole === 'editor') {
-                try {
-                    link.labels([{
-                        position: 0.5,
-                        attrs: {
-                            text: {
-                                text: '❌',
-                                fill: '#dc3545',
-                                fontSize: 14,
-                                fontWeight: 'bold',
-                                cursor: 'pointer'
-                            },
-                            rect: {
-                                fill: '#ffffff',
-                                stroke: '#dc3545',
-                                strokeWidth: 1,
-                                rx: 8,
-                                ry: 8,
-                                opacity: 0.9,
-                                cursor: 'pointer'
-                            }
-                        },
-                        markup: [
-                            { tagName: 'rect', selector: 'rect' },
-                            { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                        ]
-                    }]);
-                } catch (e) {
-                    try {
-                        // @ts-ignore
-                        link.appendLabel({
-                            position: 0.5,
-                            attrs: {
-                                text: { text: '❌', fill: '#dc3545', fontSize: 14, fontWeight: 'bold', cursor: 'pointer' },
-                                rect: { fill: '#ffffff', stroke: '#dc3545', strokeWidth: 1, rx: 8, ry: 8, opacity: 0.9, cursor: 'pointer' }
-                            },
-                            markup: [
-                                { tagName: 'rect', selector: 'rect' },
-                                { tagName: 'text', selector: 'text', className: 'delete-relation-btn' }
-                            ]
-                        });
-                    } catch { }
-                }
-            }
-        }
-        link.connector('smooth');
+        const relationPayload: UMLRelation = {
+            id: crypto.randomUUID(), fromDisplayId: origen.displayId, toDisplayId: destino.displayId,
+            type: relationType as UMLRelationType,
+            ...(relationType === 'asociacion' ? { originCard, destCard, verb: relationVerb.trim() } : {})
+        };
         creatingLinkRef.current = true;
-        link.addTo(graph);
-        creatingLinkRef.current = false;
-
+        try { addRelationLink(relationPayload, graph); }
+        finally { creatingLinkRef.current = false; }
         setOriginNum('');
         setDestNum('');
-        // Registrar relación en el estado estructurado
-        setRelations(prev => {
-            const newRel: UMLRelation = {
-                id: String(link.id),
-                fromDisplayId: origen.displayId,
-                toDisplayId: destino.displayId,
-                type: relationType as UMLRelationType,
-                originCard: relationType === 'asociacion' ? originCard : undefined,
-                destCard: relationType === 'asociacion' ? destCard : undefined,
-                verb: relationType === 'asociacion' ? (relationVerb || undefined) : undefined
-            };
-            // elimina cualquier relación previa entre mismos nodos (cierre sobreescritura)
-            const filtered = prev.filter(r => !((r.fromDisplayId === newRel.fromDisplayId && r.toDisplayId === newRel.toDisplayId) || (r.fromDisplayId === newRel.toDisplayId && r.toDisplayId === newRel.fromDisplayId)));
-            return [...filtered, newRel];
-        });
         const pidNumRel = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
         if (pidNumRel) {
             const selfId = Number(localStorage.getItem('userId') || 0);
@@ -2437,7 +2160,6 @@ const ConnectedDiagramPage: React.FC = () => {
             addActivity(String(pidNumRel), { type: 'create_relation', message: `${selfName} creó relación ${relationType} entre #${originNum} y #${destNum}${relationType === 'asociacion' && relationVerb ? ` (${relationVerb})` : ''}`, byUserId: selfId, byName: selfName });
             setActivities(getActivities(String(pidNumRel)));
             try {
-                const relationPayload: UMLRelation = { id: String(link.id), fromDisplayId: origen.displayId, toDisplayId: destino.displayId, type: relationType as UMLRelationType, originCard: relationType === 'asociacion' ? originCard : undefined, destCard: relationType === 'asociacion' ? destCard : undefined, verb: relationType === 'asociacion' ? (relationVerb || undefined) : undefined };
                 const payload: DiagramUpdate = { projectId: pidNumRel, userId: Number(localStorage.getItem('userId') || 0), diagramData: { relation: relationPayload }, changeType: 'create_relation', elementId: undefined, timestamp: new Date().toISOString() };
                 try { if (socketService.isConnected() && !socketService.isInProject(pidNumRel)) socketService.joinProject(pidNumRel); } catch { }
                 socketService.sendDiagramUpdate(payload);
@@ -2462,7 +2184,9 @@ const ConnectedDiagramPage: React.FC = () => {
                 const json = JSON.parse(e.target.result as string);
                 if (json && Array.isArray(json.classes)) {
                     // Es nuestro modelo estructurado
-                    renderFromModel(json as DiagramModel, graph);
+                    applyingRemoteRef.current = true;
+                    try { renderFromModel(json as DiagramModel, graph); }
+                    finally { paper?.unfreeze(); applyingRemoteRef.current = false; }
                     // Broadcast import to collaborators
                     const pidNum = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
                     if (pidNum) {
@@ -2481,8 +2205,6 @@ const ConnectedDiagramPage: React.FC = () => {
                         addActivity(String(pidNum), { type: 'note', message: `${selfName} importó un diagrama desde JSON`, byUserId: selfId, byName: selfName });
                         setActivities(getActivities(String(pidNum)));
                         scheduleAutoSave();
-                        // Recargar para rehidratar desde servidor y asegurar render en tiempo real
-                        setTimeout(() => { try { window.location.reload(); } catch { } }, 800);
                     }
                 } else {
                     // Intento de compatibilidad con JSON de JointJS
@@ -2510,8 +2232,6 @@ const ConnectedDiagramPage: React.FC = () => {
                         addActivity(String(pidNum), { type: 'note', message: `${selfName} importó un diagrama desde JSON`, byUserId: selfId, byName: selfName });
                         setActivities(getActivities(String(pidNum)));
                         scheduleAutoSave();
-                        // Recargar para rehidratar desde servidor y asegurar render en tiempo real
-                        setTimeout(() => { try { window.location.reload(); } catch { } }, 800);
                     }
                 }
             }
@@ -2528,7 +2248,7 @@ const ConnectedDiagramPage: React.FC = () => {
             if (projectId) {
                 // actualizar diagrama del proyecto existente
                 await projectApi.updateProjectDiagram(Number(projectId), diagramaObj);
-                alert('Diagrama guardado en el proyecto.');
+                notify('Diagrama guardado en el proyecto.', 'success');
             } else {
                 // fallback: crear proyecto nuevo
                 const response = await projectApi.createProject({
@@ -2538,11 +2258,11 @@ const ConnectedDiagramPage: React.FC = () => {
                     is_public: true,
                 });
                 console.log('Proyecto creado:', response);
-                alert('Proyecto creado correctamente.');
+                notify('Proyecto creado correctamente.', 'success');
             }
         } catch (error) {
             console.error('Error al guardar el proyecto:', error);
-            alert('No se pudo guardar el proyecto. Revisa la consola para más detalles.');
+            notify('No se pudo guardar el proyecto. Revisa la consola para más detalles.', 'error');
         }
     };
 
@@ -2563,6 +2283,7 @@ const ConnectedDiagramPage: React.FC = () => {
                 const roleLower = (proj?.rol || '').toLowerCase();
                 setMyRole(roleLower as any);
                 setIsOwner(roleLower === 'creador');
+                setProjectTitle((proj as any)?.name || `Proyecto #${projectId}`);
                 // creatorId no usado directamente por UI
                 // Mapear colaboradores si vienen en la respuesta
                 const mappedColabs: ServerCollab[] = (proj as any)?.colaboradores ? (proj as any).colaboradores.map((col: any) => {
@@ -2659,11 +2380,11 @@ const ConnectedDiagramPage: React.FC = () => {
                 console.error('Error cargando proyecto:', err);
                 const status = err?.response?.status;
                 if (status === 403) {
-                    alert('No tienes acceso a este proyecto.');
+                    notify('No tienes acceso a este proyecto.', 'error');
                 } else if (status === 404) {
-                    alert('Proyecto no encontrado.');
+                    notify('Proyecto no encontrado.', 'error');
                 } else {
-                    alert('No se pudo cargar el proyecto.');
+                    notify('No se pudo cargar el proyecto.', 'error');
                 }
             }
         };
@@ -2678,6 +2399,7 @@ const ConnectedDiagramPage: React.FC = () => {
             const roleLower = (proj?.rol || '').toLowerCase();
             setMyRole(roleLower as any);
             setIsOwner(roleLower === 'creador');
+            if ((proj as any)?.name) setProjectTitle((proj as any).name);
             const mapped: ServerCollab[] = (proj as any)?.colaboradores ? (proj as any).colaboradores.map((col: any) => {
                 const u = col.usuario || {};
                 const name = u.name ?? u.nombre ?? '';
@@ -2695,246 +2417,558 @@ const ConnectedDiagramPage: React.FC = () => {
 
     // Cargar colaboradores al abrir el panel o al cambiar projectId
     useEffect(() => {
-        if (openCollab) loadServerCollaborators();
-    }, [openCollab, projectId]);
+        if (dock === 'collab') loadServerCollaborators();
+    }, [dock, projectId]);
 
+    const editableAssociation = ['creador','editor'].includes(myRole) && relations.find(r => r.id === editingRelation && r.type === 'asociacion');
+    const roleLabel = myRole === 'creador' ? 'Creador' : myRole === 'editor' ? 'Editor' : myRole === 'vista' ? 'Solo lectura' : 'Cargando…';
+    const relationOptions: { value: UMLRelationType; label: string }[] = [
+        { value: 'asociacion', label: 'Asociación' },
+        { value: 'herencia', label: 'Herencia' },
+        { value: 'agregacion', label: 'Agregación' },
+        { value: 'composicion', label: 'Composición' }
+    ];
+    const canEdit = myRole === 'creador' || myRole === 'editor';
+    const canViewValidation = ['creador', 'editor', 'vista'].includes(myRole) && !!paper;
+    const editingClass = editModal.element ? classes.find(c => c.element === editModal.element) : undefined;
+    const zoomBy = (delta: number) => {
+        if (!paper) return;
+        const next = Math.max(0.3, Math.min(2, Math.round((scale + delta) * 10) / 10));
+        paper.scale(next, next);
+        setScale(next);
+    };
+    const fitDiagramToView = () => {
+        if (!paper || !graph) return;
+        const elements = graph.getElements();
+        if (!elements.length) {
+            paper.scale(1, 1);
+            paper.translate(0, 0);
+            setScale(1);
+            return;
+        }
+        const bbox = graph.getBBox();
+        if (!bbox || !bbox.width || !bbox.height) return;
+        const size = paper.getComputedSize();
+        // Reserva espacio para la barra superior, el zoom y el panel abierto.
+        const topInset = 88;
+        const bottomInset = 88;
+        const leftInset = 32;
+        const dock = document.querySelector('.side-dock, .validation-panel');
+        const canvasEl = ((paper as any).el as HTMLElement | undefined)?.closest('.canvas') as HTMLElement | null;
+        const rightInset = dock && canvasEl
+            ? Math.max(96, canvasEl.getBoundingClientRect().right - dock.getBoundingClientRect().left + 20)
+            : 96;
+        const availableWidth = Math.max(120, size.width - leftInset - rightInset);
+        const availableHeight = Math.max(120, size.height - topInset - bottomInset);
+        const next = Math.max(0.3, Math.min(1.25, Math.min(
+            availableWidth / bbox.width,
+            availableHeight / bbox.height
+        )));
+        paper.scale(next, next);
+        const offsetX = leftInset + Math.max(0, (availableWidth - bbox.width * next) / 2);
+        const offsetY = topInset + Math.max(0, (availableHeight - bbox.height * next) / 2);
+        paper.translate(offsetX - bbox.x * next, offsetY - bbox.y * next);
+        setScale(next);
+    };
     return (
-        <div className='diagrama-contenedor'>
-            {/* Sidebar (oculto para rol vista) */}
-            {myRole !== 'vista' && (
-                <aside className="sidebar">
-                    <h3>Herramientas UML</h3>
-                    <div className="sidebar-actions-row">
-                        <button onClick={nuevaClase} className="btn btn-primary">➕ Nueva Clase</button>
-                        <button onClick={() => navigate('/dashboard')} className="btn btn-secondary">← Volver</button>
-                    </div>
-                    <div className="sidebar-section">
-                        <div className="sidebar-title">Relaciones</div>
-                        <div className="field">
-                            <label>Tipo de relación</label>
-                            <select value={relationType} onChange={e => setRelationType(e.target.value)} className="control">
-                                <option value="asociacion">Asociación</option>
-                                <option value="herencia">Herencia</option>
-                                <option value="agregacion">Agregación</option>
-                                <option value="composicion">Composición</option>
-                            </select>
-                        </div>
-                        <div className="field">
-                            <label>Card. origen</label>
-                            {relationType === 'asociacion' ? (
-                                <input type="text" value={originCard} onChange={e => setOriginCard(e.target.value)} className="input-sm" placeholder="1..*" />
-                            ) : (
-                                <input type="text" value={originCard} disabled className="input-sm" placeholder="--" />
-                            )}
-                        </div>
-                        <div className="field">
-                            <label>Card. destino</label>
-                            {relationType === 'asociacion' ? (
-                                <input type="text" value={destCard} onChange={e => setDestCard(e.target.value)} className="input-sm" placeholder="1..*" />
-                            ) : (
-                                <input type="text" value={destCard} disabled className="input-sm" placeholder="--" />
-                            )}
-                        </div>
-                        {relationType === 'asociacion' && (
-                            <div className="field">
-                                <label>Verbo</label>
-                                <input
-                                    type="text"
-                                    value={relationVerb}
-                                    onChange={e => setRelationVerb(e.target.value)}
-                                    className="control"
-                                    placeholder="p. ej. contiene"
-                                />
+        <div className={`diagrama-contenedor ${theme === 'dark' ? 'dia-dark' : ''}`} data-theme={theme}>
+            {/* Barra lateral de herramientas */}
+            {myRole !== 'vista' && !sidebarCollapsed && (
+                <aside className="diagram-sidebar" aria-label="Herramientas del diagrama">
+                    <div className="dsb-head">
+                        <div className="dsb-brand">
+                            <span className="dsb-logo"><Network size={19} /></span>
+                            <div className="dsb-brand-text">
+                                <span className="dsb-brand-title">DiagramaIA</span>
+                                <span className="dsb-brand-sub">Editor UML</span>
                             </div>
-                        )}
-                        <div className="field">
-                            <label>{relationType === 'herencia' ? 'Clase hija (número)' : relationType === 'asociacion' ? 'Número origen' : 'Clase parte (número)'}</label>
-                            <input
-                                type="number"
-                                value={originNum}
-                                onChange={e => setOriginNum(e.target.value)}
-                                className={`input-sm ${originNum ? '' : 'input-error'}`}
-                            />
                         </div>
-                        <div className="field">
-                            <label>{relationType === 'herencia' ? 'Clase padre (número)' : relationType === 'asociacion' ? 'Número destino' : 'Clase todo (número)'}</label>
-                            <input
-                                type="number"
-                                value={destNum}
-                                onChange={e => setDestNum(e.target.value)}
-                                className={`input-sm ${destNum ? '' : 'input-error'}`}
-                            />
-                        </div>
-                        <button
-                            onClick={crearRelacion}
-                            disabled={!originNum || !destNum}
-                            className="btn btn-block btn-accent"
-                            title={!originNum || !destNum ? 'Completa los números para dibujar' : 'Dibujar relación'}
-                        >
-                            🔗 Dibujar Relación
+                        <button type="button" className="dsb-collapse" onClick={() => setSidebarCollapsed(true)} title="Ocultar herramientas" aria-label="Ocultar herramientas">
+                            <PanelLeftClose size={16} />
                         </button>
                     </div>
 
-                    {/* Opciones de importación y exportación */}
-                    <div className="sidebar-section">
-                        <div className="sidebar-title">Archivo / Proyecto</div>
-                        <button onClick={() => downloadDiagramAsJSON(graph)} className="btn btn-block" title="Exportar diagrama como JSON">
-                            <FiDownload /> <span>Exportar JSON</span>
-                        </button>
-                        <label className="btn btn-block btn-import" title="Importar diagrama desde JSON">
-                            <FiUpload /> <span>Importar JSON</span>
-                            <input type="file" accept="application/json" onChange={e => uploadDiagramFromJSON(e, graph)} className="file-input-hidden" />
-                        </label>
-                        <button
-                            className="btn btn-block btn-primary"
-                            title="Importar Imagen"
-                            onClick={() => setShowImportImageModal(true)}
-                        >
-                            Importar Imagen
-                        </button>
-                        <button onClick={() => saveProject(graph)} className="btn btn-block btn-primary" title="Guardar proyecto">
-                            💾 Guardar Proyecto
+                    <div className="dsb-body">
+                        <button type="button" className="dsb-primary" onClick={nuevaClase}>
+                            <Plus size={16} /> Nueva clase
                         </button>
 
-                        <button
-                            onClick={() => {
-                                if (projectId) {
-                                    navigate(`/generate/${projectId}`);
-                                } else {
-                                    alert('Primero abre o guarda un proyecto para generar el backend.');
-                                }
-                            }}
-                            className="btn btn-block"
-                            title="Generar Backend (Spring Boot)"
-                            style={{
-                                backgroundColor: '#6db33f',
-                                color: 'white',
-                                border: '1px solid #6db33f'
-                            }}
-                        >🍃 Generar Backend</button>
+                        <section className="dsb-section" aria-label="Crear relación">
+                            <h4 className="dsb-section-title"><Link2 size={13} /> Relación</h4>
+                            <div className="dsb-types" role="group" aria-label="Tipo de relación">
+                                {relationOptions.map(option => (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        className={`dsb-type${relationType === option.value ? ' active' : ''}`}
+                                        onClick={() => setRelationType(option.value)}
+                                        aria-pressed={relationType === option.value}
+                                    >
+                                        {option.label}
+                                    </button>
+                                ))}
+                            </div>
 
-                        <button
-                            onClick={() => {
-                                if (projectId) {
-                                    navigate(`/generate-frontend/${projectId}`);
-                                } else {
-                                    alert('Primero abre o guarda un proyecto para generar el frontend.');
-                                }
-                            }}
-                            className="btn btn-block"
-                            title="Generar Frontend (Flutter)"
-                            style={{
-                                backgroundColor: '#02569B',
-                                color: 'white',
-                                border: '1px solid #02569B'
-                            }}
-                        >🐦 Generar Frontend Flutter</button>
+                            {relationType === 'asociacion' && (
+                                <>
+                                    <div className="dsb-grid-2">
+                                        <label className="dsb-field">
+                                            <span>Card. origen</span>
+                                            <input type="text" value={originCard} onChange={e => setOriginCard(e.target.value)} placeholder="1..*" />
+                                        </label>
+                                        <label className="dsb-field">
+                                            <span>Card. destino</span>
+                                            <input type="text" value={destCard} onChange={e => setDestCard(e.target.value)} placeholder="1..*" />
+                                        </label>
+                                    </div>
+                                    <label className="dsb-field">
+                                        <span>Verbo de la relación</span>
+                                        <input type="text" value={relationVerb} onChange={e => setRelationVerb(e.target.value)} placeholder="p. ej. contiene" />
+                                    </label>
+                                </>
+                            )}
+
+                            <div className="dsb-grid-2">
+                                <label className="dsb-field">
+                                    <span>{relationType === 'herencia' ? 'Clase hija (N.º)' : relationType === 'asociacion' ? 'Origen (N.º)' : 'Clase parte (N.º)'}</span>
+                                    <input
+                                        type="number"
+                                        value={originNum}
+                                        onChange={e => setOriginNum(e.target.value)}
+                                        placeholder="1"
+                                    />
+                                </label>
+                                <label className="dsb-field">
+                                    <span>{relationType === 'herencia' ? 'Clase padre (N.º)' : relationType === 'asociacion' ? 'Destino (N.º)' : 'Clase todo (N.º)'}</span>
+                                    <input
+                                        type="number"
+                                        value={destNum}
+                                        onChange={e => setDestNum(e.target.value)}
+                                        placeholder="2"
+                                    />
+                                </label>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={crearRelacion}
+                                disabled={!originNum || !destNum || !canEdit}
+                                className="dsb-action"
+                                title={!originNum || !destNum ? 'Completa los números de las clases para dibujar' : 'Dibujar relación'}
+                            >
+                                <Link2 size={14} /> Dibujar relación
+                            </button>
+                        </section>
+
+                        <section className="dsb-section" aria-label="Archivo y proyecto">
+                            <h4 className="dsb-section-title"><FolderOpen size={13} /> Archivo</h4>
+                            <div className="dsb-grid-2">
+                                <button type="button" className="dsb-tool" onClick={() => downloadDiagramAsJSON(graph)} title="Exportar diagrama como JSON">
+                                    <Download size={14} /><span>Exportar</span>
+                                </button>
+                                <label className="dsb-tool" title="Importar diagrama desde JSON">
+                                    <Upload size={14} /><span>Importar</span>
+                                    <input type="file" accept="application/json" onChange={e => uploadDiagramFromJSON(e, graph)} className="file-input-hidden" />
+                                </label>
+                                <button type="button" className="dsb-tool" onClick={() => setShowImportImageModal(true)} title="Importar un diagrama desde una imagen">
+                                    <ImageIcon size={14} /><span>Imagen</span>
+                                </button>
+                                <button type="button" className="dsb-tool" onClick={() => saveProject(graph)} title="Guardar proyecto">
+                                    <Save size={14} /><span>Guardar</span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section className="dsb-section" aria-label="Generar código">
+                            <h4 className="dsb-section-title"><Sparkles size={13} /> Generar código</h4>
+                            <button
+                                type="button"
+                                className="dsb-gen backend"
+                                title="Generar Backend (Spring Boot)"
+                                onClick={() => {
+                                    if (projectId) navigate(`/generate/${projectId}`);
+                                    else notify('Primero abre o guarda un proyecto para generar el backend.', 'error');
+                                }}
+                            >
+                                <Server size={15} /> Backend Spring Boot
+                            </button>
+                            <button
+                                type="button"
+                                className="dsb-gen flutter"
+                                title="Generar Frontend (Flutter)"
+                                onClick={() => {
+                                    if (projectId) navigate(`/generate-frontend/${projectId}`);
+                                    else notify('Primero abre o guarda un proyecto para generar el frontend.', 'error');
+                                }}
+                            >
+                                <Smartphone size={15} /> Frontend Flutter
+                            </button>
+                        </section>
+                    </div>
+
+                    <div className="dsb-foot">
+                        <span className={`dsb-role ${myRole || 'vista'}`}>{roleLabel}</span>
+                        <button type="button" className="dsb-back" onClick={() => navigate('/dashboard')}>
+                            <ArrowLeft size={14} /> Volver a proyectos
+                        </button>
                     </div>
                 </aside>
             )}
 
-            {/* Canvas wrapper: paper host + overlays */}
+            {/* Lienzo */}
             <div className="canvas">
-                {/* JointJS host - dedicated container to avoid React/JointJS DOM conflicts */}
                 <div className="paper-host" ref={diagramaRef} style={{ width: '100%', height: '100%' }} />
-                <ValidationWorkspace key={projectId} projectId={projectId ?? ''} role={myRole} classes={classes} relations={relations} graph={graph} paper={paper} />
 
-                {/* Acceso rápido al Chat Bot (side panel) */}
-                <button
-                    onClick={() => setOpenChatBot(!openChatBot)}
-                    title={openChatBot ? 'Ocultar Chat Bot' : 'Mostrar Chat Bot'}
-                    style={{
-                        position: 'absolute',
-                        top: 10,
-                        right: 180,
-                        zIndex: 5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        background: '#eef2ff',
-                        color: '#3730a3',
-                        border: '1px solid #6366f1',
-                        borderRadius: 8,
-                        padding: '6px 10px',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
-                        cursor: 'pointer'
-                    }}
-                >
-                    💬
-                    <span style={{ fontWeight: 700 }}>Chat Bot</span>
-                </button>
-
-                {/* Panel lateral para Chat Bot */}
-                {openChatBot && (
-                    <div
-                        style={{
-                            position: 'absolute',
-                            top: 54,
-                            right: 440,
-                            width: 360,
-                            maxWidth: '90vw',
-                            height: '70%',
-                            maxHeight: '80vh',
-                            background: '#ffffff',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: 10,
-                            boxShadow: '0 6px 18px rgba(0,0,0,0.15)',
-                            zIndex: 5,
-                            display: 'flex',
-                            flexDirection: 'column'
-                        }}
+                {/* Barra superior flotante */}
+                <div className="diagram-topbar">
+                    {myRole !== 'vista' && (
+                        <button
+                            type="button"
+                            className="tb-icon"
+                            onClick={() => setSidebarCollapsed(value => !value)}
+                            title={sidebarCollapsed ? 'Mostrar herramientas' : 'Ocultar herramientas'}
+                            aria-label={sidebarCollapsed ? 'Mostrar herramientas' : 'Ocultar herramientas'}
+                        >
+                            <PanelLeft size={17} />
+                        </button>
+                    )}
+                    <div className="tb-project">
+                        <span className="tb-project-name" title={projectTitle || undefined}>{projectTitle || `Proyecto #${projectId ?? ''}`}</span>
+                        <span className={`tb-role ${myRole || 'vista'}`}>{roleLabel}</span>
+                    </div>
+                    <div className="tb-divider" />
+                    {canEdit && (
+                        <button type="button" className="tb-btn primary" onClick={nuevaClase} title="Crear una clase">
+                            <Plus size={15} /><span>Clase</span>
+                        </button>
+                    )}
+                    <div className="tb-spacer" />
+                    <button
+                        type="button"
+                        className="tb-btn theme-toggle"
+                        onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}
+                        title={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
+                        aria-label={theme === 'light' ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro'}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderBottom: '1px solid #e5e7eb', background: '#eef2ff', borderTopLeftRadius: 10, borderTopRightRadius: 10 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <span style={{ color: '#3730a3' }}>💬</span>
-                                <strong>Chat Bot</strong>
+                        {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+                        <span>{theme === 'light' ? 'Oscuro' : 'Claro'}</span>
+                    </button>
+                    {canEdit && (
+                        <button type="button" className="tb-btn" onClick={() => saveProject(graph)} disabled={!graph} title="Guardar el proyecto">
+                            <Save size={15} /><span>Guardar</span>
+                        </button>
+                    )}
+                </div>
+
+                {editableAssociation && <AssociationEditor key={editableAssociation.id} relation={editableAssociation}
+                    source={classes.find(c => c.displayId === editableAssociation.fromDisplayId)?.name || ''}
+                    target={classes.find(c => c.displayId === editableAssociation.toDisplayId)?.name || ''}
+                    close={() => setEditingRelation(null)} save={updated => {
+                        setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        socketService.sendDiagramUpdate({ projectId: Number(projectId), userId: Number(localStorage.getItem('userId')),
+                            changeType: 'edit_relation', diagramData: { relation: updated }, timestamp: new Date().toISOString() });
+                        setEditingRelation(null);
+                    }} />}
+
+                <ValidationWorkspace
+                    onDiagramChange={update => applyServerUpdate.current(update)}
+                    onEditRelation={setEditingRelation}
+                    key={projectId}
+                    projectId={projectId ?? ''}
+                    role={myRole}
+                    classes={classes}
+                    relations={relations}
+                    graph={graph}
+                    paper={paper}
+                    open={dock === 'validation'}
+                    onOpenChange={value => setDock(value ? 'validation' : null)}
+                    showToggle={false}
+                    onSummary={setValidationSummary}
+                />
+
+                {/* Riel de paneles */}
+                <div className="canvas-rail" role="toolbar" aria-label="Paneles del editor">
+                    <button
+                        type="button"
+                        className={`rail-btn${dock === 'validation' ? ' active' : ''}`}
+                        onClick={() => toggleDock('validation')}
+                        disabled={!canViewValidation}
+                        title="Avisos y validación UML"
+                    >
+                        <ShieldAlert size={18} />
+                        <span>Avisos</span>
+                        {validationSummary.total > 0 && <em className="rail-badge">{validationSummary.total}</em>}
+                    </button>
+                    <button
+                        type="button"
+                        className={`rail-btn${dock === 'chat' ? ' active' : ''}`}
+                        onClick={() => toggleDock('chat')}
+                        title="Asistente IA"
+                    >
+                        <Bot size={18} />
+                        <span>Asistente</span>
+                    </button>
+                    <button
+                        type="button"
+                        className={`rail-btn${dock === 'collab' ? ' active' : ''}`}
+                        onClick={() => toggleDock('collab')}
+                        title="Colaboradores del proyecto"
+                    >
+                        <Users size={18} />
+                        <span>Equipo</span>
+                    </button>
+                    <button
+                        type="button"
+                        className={`rail-btn${dock === 'activity' ? ' active' : ''}`}
+                        onClick={() => toggleDock('activity')}
+                        title="Actividad del proyecto"
+                    >
+                        <History size={18} />
+                        <span>Actividad</span>
+                    </button>
+                    {myRole !== 'vista' && (
+                        <button
+                            type="button"
+                            className={`rail-btn${dock === 'audio' ? ' active' : ''}`}
+                            onClick={() => toggleDock('audio')}
+                            title="Asistente de voz"
+                        >
+                            <Mic size={18} />
+                            <span>Voz IA</span>
+                        </button>
+                    )}
+                </div>
+
+                {/* Panel: Asistente IA */}
+                {dock === 'chat' && (
+                    <section className="side-dock" aria-label="Asistente IA">
+                        <header className="side-dock-head">
+                            <div className="side-dock-title">
+                                <span className="side-dock-icon"><Bot size={17} /></span>
+                                <div>
+                                    <strong>Asistente IA</strong>
+                                    <small>Guía paso a paso para tu diagrama</small>
+                                </div>
                             </div>
-                            <div style={{ display: 'flex', gap: 8 }}>
-                                <button onClick={() => setOpenChatBot(false)} style={{ border: '1px solid #e5e7eb', background: '#fff', borderRadius: 6, padding: '6px 10px' }}>Cerrar</button>
-                            </div>
-                        </div>
-                        <div style={{ padding: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
+                            <button type="button" className="side-dock-close" aria-label="Cerrar asistente" onClick={() => setDock(null)}><X size={16} /></button>
+                        </header>
+                        <div className="side-dock-body no-pad chat">
                             <ChatBotPanel />
                         </div>
-                    </div>
+                    </section>
                 )}
 
+                {/* Panel: Colaboradores */}
+                {dock === 'collab' && (
+                    <section className="side-dock" aria-label="Colaboradores">
+                        <header className="side-dock-head">
+                            <div className="side-dock-title">
+                                <span className="side-dock-icon"><Users size={17} /></span>
+                                <div>
+                                    <strong>Equipo</strong>
+                                    <small>{isOwner ? 'Eres el creador del proyecto' : 'Miembros con acceso'}</small>
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                                <button type="button" className="side-dock-close" aria-label="Actualizar colaboradores" title="Actualizar" onClick={() => void loadServerCollaborators()}><RefreshCw size={15} /></button>
+                                <button type="button" className="side-dock-close" aria-label="Cerrar colaboradores" onClick={() => setDock(null)}><X size={16} /></button>
+                            </div>
+                        </header>
+                        <div className="side-dock-body">
+                            <div className="collab-list">
+                                {serverCollabs.length === 0 && <div className="empty">Sin colaboradores aún.</div>}
+                                {serverCollabs.map(c => {
+                                    const isCreatorRow = !!c.isCreator;
+                                    return (
+                                        <div key={c.userId} className="collab-item">
+                                            <div className="collab-person">
+                                                <span className="collab-avatar" aria-hidden="true">{(c.name || 'C').trim().charAt(0).toUpperCase()}</span>
+                                                <div>
+                                                    <div className="name">{c.name || 'Colaborador'}</div>
+                                                    <div className="meta">{c.email || 'Sin email'}</div>
+                                                </div>
+                                            </div>
+                                            <div className="collab-controls">
+                                                {isCreatorRow ? (
+                                                    <span className="role-pill creador">Creador</span>
+                                                ) : (
+                                                    <select
+                                                        value={c.role}
+                                                        disabled={!isOwner}
+                                                        aria-label={`Rol de ${c.name || 'colaborador'}`}
+                                                        onChange={async (e) => {
+                                                            const newRole = e.target.value as 'editor' | 'vista';
+                                                            try {
+                                                                await projectApi.updateCollaboratorRole(Number(projectId), c.userId, newRole);
+                                                                addActivity(String(projectId), { type: 'note', message: `Rol de ${c.name} cambiado a ${newRole}`, by: undefined });
+                                                                await loadServerCollaborators();
+                                                                notify('Rol actualizado correctamente.', 'success');
+                                                            } catch (err: unknown) {
+                                                                console.error('No se pudo actualizar el rol:', err);
+                                                                notify('No se pudo actualizar el rol. ¿Eres el creador del proyecto?', 'error');
+                                                            }
+                                                        }}
+                                                    >
+                                                        <option value='editor'>Editor</option>
+                                                        <option value='vista'>Vista</option>
+                                                    </select>
+                                                )}
+                                                {isOwner && !isCreatorRow && (
+                                                    <button
+                                                        type="button"
+                                                        className='icon danger'
+                                                        title={`Quitar a ${c.name || 'colaborador'}`}
+                                                        onClick={async () => {
+                                                            if (!projectId) return;
+                                                            if (!confirm(`¿Quitar a ${c.name} del proyecto?`)) return;
+                                                            try {
+                                                                await projectApi.removeCollaborator(Number(projectId), c.userId);
+                                                                addActivity(String(projectId), { type: 'note', message: `Se removió a ${c.name} del proyecto`, by: undefined });
+                                                                await loadServerCollaborators();
+                                                                notify('Colaborador removido del proyecto.', 'success');
+                                                            } catch (err) {
+                                                                console.error('Error removiendo colaborador:', err);
+                                                                notify('No se pudo remover al colaborador.', 'error');
+                                                            }
+                                                        }}
+                                                    ><Trash2 size={14} /></button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            {isOwner && (
+                                <div className='collab-form'>
+                                    <label className="dsb-field">
+                                        <span>Correo del colaborador</span>
+                                        <input placeholder='correo@ejemplo.com' type="email" value={collabDraft.email} onChange={e => setCollabDraft(d => ({ ...d, email: e.target.value }))} />
+                                    </label>
+                                    <label className="dsb-field">
+                                        <span>Permiso</span>
+                                        <select value={collabDraft.role} onChange={e => setCollabDraft(d => ({ ...d, role: e.target.value as any }))}>
+                                            <option value='editor'>Editor</option>
+                                            <option value='vista'>Vista</option>
+                                        </select>
+                                    </label>
+                                    <button type="button" className='ai-btn primary' onClick={async () => {
+                                        const pidRaw = (typeof projectId !== 'undefined' && projectId) ? projectId : getActiveProjectId();
+                                        if (!pidRaw || !collabDraft.email?.trim()) {
+                                            notify('Ingresa el correo del usuario a invitar y asegúrate de estar en un proyecto válido.', 'error');
+                                            return;
+                                        }
+                                        const pidNum = Number(pidRaw);
+                                        if (Number.isNaN(pidNum) || pidNum <= 0) {
+                                            notify('ID de proyecto inválido. Recarga la página o abre el proyecto desde el panel de proyectos.', 'error');
+                                            return;
+                                        }
+                                        const token = localStorage.getItem('token');
+                                        if (!token) {
+                                            notify('No estás autenticado. Inicia sesión antes de invitar colaboradores.', 'error');
+                                            return;
+                                        }
+                                        try {
+                                            const permisos = await invitationApi.getPermissions();
+                                            const roleLower = collabDraft.role?.toLowerCase() || 'editor';
+                                            let permisoEncontrado = permisos.find(p => (p.nombre || '').toLowerCase().includes(roleLower));
+                                            if (!permisoEncontrado) permisoEncontrado = permisos[0];
+                                            const permisoId = permisoEncontrado ? permisoEncontrado.id : 2;
+                                            await invitationApi.sendInvitation({ projectId: pidNum, toUserEmail: collabDraft.email.trim(), permissionId: permisoId, mensaje: `Invitación para colaborar como ${collabDraft.role}` });
+                                            addActivity(String(pidNum), { type: 'note', message: `Invitación enviada a ${collabDraft.email.trim()} como ${collabDraft.role}`, by: undefined });
+                                            setActivities(getActivities(String(pidNum)));
+                                            setCollabDraft({ name: '', email: '', role: 'editor' });
+                                            dispatch(fetchSentInvitations() as any);
+                                            dispatch(fetchReceivedInvitations() as any);
+                                            await loadServerCollaborators();
+                                            notify('Invitación enviada correctamente.', 'success');
+                                        } catch (err: any) {
+                                            console.error('Error enviando invitación:', err);
+                                            const status = err?.response?.status;
+                                            if (status === 403) {
+                                                notify('No tienes permisos para invitar: solo el creador puede enviar invitaciones.', 'error');
+                                            } else if (status === 404) {
+                                                notify('Usuario destinatario no encontrado. El correo debe corresponder a un usuario registrado.', 'error');
+                                            } else {
+                                                notify('No se pudo enviar la invitación. Revisa la consola para más detalles.', 'error');
+                                            }
+                                        }
+                                    }}>Enviar invitación</button>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {/* Panel: Actividad */}
+                {dock === 'activity' && (
+                    <section className="side-dock" aria-label="Actividad del proyecto">
+                        <header className="side-dock-head">
+                            <div className="side-dock-title">
+                                <span className="side-dock-icon"><History size={17} /></span>
+                                <div>
+                                    <strong>Actividad</strong>
+                                    <small>Cambios recientes del proyecto</small>
+                                </div>
+                            </div>
+                            <button type="button" className="side-dock-close" aria-label="Cerrar actividad" onClick={() => setDock(null)}><X size={16} /></button>
+                        </header>
+                        <div className="side-dock-body">
+                            {activities.length === 0 && <div className="empty">Aún no hay actividad.</div>}
+                            <div className="activity-list">
+                                {activities.map(a => (
+                                    <div key={a.id} className="activity-item">
+                                        <div className="meta-time">{new Date(a.at).toLocaleString()}</div>
+                                        <div className="message">{a.message}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* Panel: Asistente de voz */}
+                {dock === 'audio' && myRole !== 'vista' && (
+                    <section className="side-dock" aria-label="Asistente de voz">
+                        <header className="side-dock-head">
+                            <div className="side-dock-title">
+                                <span className="side-dock-icon"><Mic size={17} /></span>
+                                <div>
+                                    <strong>Asistente de voz</strong>
+                                    <small>Dicta una acción para el diagrama</small>
+                                </div>
+                            </div>
+                            <button type="button" className="side-dock-close" aria-label="Cerrar asistente de voz" onClick={() => setDock(null)}><X size={16} /></button>
+                        </header>
+                        <div className="side-dock-body">
+                            <AudioIAPage />
+                        </div>
+                    </section>
+                )}
+
+                {/* Controles de zoom */}
                 <div className="zoom-controls">
-                    <button
-                        className="zoom-btn"
-                        onClick={() => {
-                            if (!paper) return;
-                            const ns = Math.max(0.4, Math.min(2, scale - 0.1));
-                            paper.scale(ns, ns);
-                            setScale(ns);
-                        }}
-                        title="Zoom -"
-                    >-</button>
+                    <button type="button" className="zoom-btn" onClick={() => zoomBy(-0.1)} title="Alejar" aria-label="Alejar"><Minus size={15} /></button>
                     <span className="zoom-level">{Math.round(scale * 100)}%</span>
-                    <button
-                        className="zoom-btn"
-                        onClick={() => {
-                            if (!paper) return;
-                            const ns = Math.max(0.4, Math.min(2, scale + 0.1));
-                            paper.scale(ns, ns);
-                            setScale(ns);
-                        }}
-                        title="Zoom +"
-                    >+</button>
-                    {/* Botón de Spring Boot movido al sidebar (Archivo / Proyecto) */}
+                    <button type="button" className="zoom-btn" onClick={() => zoomBy(0.1)} title="Acercar" aria-label="Acercar"><Plus size={15} /></button>
+                    <button type="button" className="zoom-btn fit" onClick={fitDiagramToView} title="Ajustar el diagrama a la pantalla" aria-label="Ajustar a pantalla"><Maximize2 size={15} /></button>
                 </div>
             </div>
 
             {/* Modal de edición de clase */}
             {editModal.visible && (
                 <div className="modal-overlay">
-                    <div className="modal">
-                        <h3>Editar Clase UML</h3>
+                    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="class-modal-title">
+                        <header className="modal-head">
+                            <div>
+                                <span className="modal-eyebrow">{editingClass ? `Clase #${editingClass.displayId}` : 'Clase UML'}</span>
+                                <h3 id="class-modal-title">Editar clase UML</h3>
+                            </div>
+                            <button type="button" className="modal-close" onClick={() => setEditModal({ ...editModal, visible: false })} aria-label="Cerrar"><X size={17} /></button>
+                        </header>
                         <form onSubmit={e => {
                             e.preventDefault();
-                            // Seguridad adicional: solo creador/editor pueden guardar cambios de edición
                             if (!(myRole === 'creador' || myRole === 'editor')) {
-                                alert('No tienes permisos para editar esta clase.');
+                                notify('No tienes permisos para editar esta clase.', 'error');
                                 return;
                             }
                             const attrsText = editModal.attributesArr
@@ -2953,86 +2987,19 @@ const ConnectedDiagramPage: React.FC = () => {
                                 const { width } = measureText(line, fontSize);
                                 if (width > maxLineWidth) maxLineWidth = width;
                             });
-                            const width = Math.max(220, maxLineWidth + paddingX);
-                            const height = fontSize * lines.length + paddingY;
+                            const width = Math.max(CLASS_MIN_WIDTH, maxLineWidth + paddingX);
+                            const height = Math.max(classNodeHeight(attrsText.length + methodsText.length), fontSize * lines.length + paddingY);
 
-                            editModal.element.attr({
-                                label: {
-                                    text: newLabelText,
-                                    fontWeight: 'bold',
-                                    fontSize: fontSize,
-                                    fill: '#2477c3',
-                                    fontFamily: 'monospace',
-                                    xAlignment: 'middle'
-                                },
-                                idBg: {
-                                    x: 10,
-                                    y: 10,
-                                    width: 26,
-                                    height: 18,
-                                    fill: '#2477c3',
-                                    rx: 4,
-                                    ry: 4
-                                },
-                                idBadge: {
-                                    text: String((classes.find(c => c.element === editModal.element)?.displayId) ?? ''),
-                                    x: 23,
-                                    y: 23,
-                                    fontSize: 12,
-                                    fontWeight: 'bold',
-                                    fill: '#ffffff',
-                                    textAnchor: 'middle'
-                                }
-                            });
                             editModal.element.resize(width, height);
+                            editModal.element.attr(buildClassAttrs(
+                                editModal.title,
+                                classes.find(c => c.element === editModal.element)?.displayId ?? 0,
+                                [...attrsText, ...methodsText],
+                                width
+                            ));
+                            editModal.element.markup = buildClassMarkup(width, true);
                             clampElementInside(editModal.element);
 
-                            // Reubica los botones SVG
-                            editModal.element.markup = [
-                                { tagName: 'rect', selector: 'body' },
-                                { tagName: 'text', selector: 'label' },
-                                { tagName: 'rect', selector: 'idBg' },
-                                { tagName: 'text', selector: 'idBadge' },
-                                {
-                                    tagName: 'g',
-                                    children: [
-                                        {
-                                            tagName: 'text',
-                                            selector: 'editIcon',
-                                            className: 'edit-btn',
-                                            attributes: {
-                                                class: 'edit-btn',
-                                                x: width - 55,
-                                                y: 22,
-                                                fontSize: 20,
-                                                fill: '#007bff',
-                                                fontWeight: 'bold',
-                                                textAnchor: 'middle',
-                                                cursor: 'pointer',
-                                            },
-                                            textContent: '⚙️'
-                                        },
-                                        {
-                                            tagName: 'text',
-                                            selector: 'deleteIcon',
-                                            className: 'delete-btn',
-                                            attributes: {
-                                                class: 'delete-btn',
-                                                x: width - 30,
-                                                y: 22,
-                                                fontSize: 20,
-                                                fill: '#dc3545',
-                                                fontWeight: 'bold',
-                                                textAnchor: 'middle',
-                                                cursor: 'pointer',
-                                            },
-                                            textContent: '❌'
-                                        }
-                                    ]
-                                }
-                            ];
-
-                            // Actualiza el estado de clases para reflejar los cambios en arrays (opcional)
                             setClasses(prev => prev.map(c => c.element === editModal.element ? {
                                 ...c,
                                 name: editModal.title,
@@ -3041,7 +3008,6 @@ const ConnectedDiagramPage: React.FC = () => {
                             } : c));
 
                             setEditModal({ ...editModal, visible: false });
-                            // broadcast edit (minimal payload)
                             try {
                                 const pid = projectId ? Number(projectId) : getActiveProjectId();
                                 const cls = classes.find(c => c.element === editModal.element);
@@ -3061,245 +3027,88 @@ const ConnectedDiagramPage: React.FC = () => {
                                     };
                                     socketService.sendDiagramUpdate(payload);
                                 }
-                            } catch (err) { }
+                            } catch { }
                         }}>
-                            <label>Título:</label>
-                            <input type="text" value={editModal.title} onChange={e => setEditModal({ ...editModal, title: e.target.value })} />
-                            {/* Atributos dinámicos */}
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-                                <label style={{ margin: 0 }}>Atributos:</label>
-                                <button type="button" onClick={() => setEditModal(m => ({ ...m, attributesArr: [...m.attributesArr, { name: '', type: '' }] }))} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#28a745', color: '#fff', border: 'none', borderRadius: 4 }}>
-                                    <FaPlus /> Agregar atributo
-                                </button>
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+                            <label className="modal-field">
+                                <span>Nombre de la clase</span>
+                                <input type="text" value={editModal.title} onChange={e => setEditModal({ ...editModal, title: e.target.value })} placeholder="NombreDeLaClase" />
+                            </label>
+
+                            <div className="modal-section">
+                                <div className="modal-section-head">
+                                    <h4>Atributos</h4>
+                                    <button type="button" className="chip-btn" onClick={() => setEditModal(m => ({ ...m, attributesArr: [...m.attributesArr, { name: '', type: '' }] }))}>
+                                        <Plus size={13} /> Agregar
+                                    </button>
+                                </div>
+                                {editModal.attributesArr.length === 0 && <div className="modal-empty">Sin atributos. Agrega al menos uno.</div>}
                                 {editModal.attributesArr.map((attr, idx) => (
-                                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, alignItems: 'center' }}>
-                                        <input placeholder="nombre" value={attr.name} onChange={e => setEditModal(m => {
+                                    <div key={idx} className="modal-row">
+                                        <input placeholder="nombre" aria-label="Nombre del atributo" value={attr.name} onChange={e => setEditModal(m => {
                                             const arr = [...m.attributesArr];
                                             arr[idx] = { ...arr[idx], name: e.target.value };
                                             return { ...m, attributesArr: arr };
                                         })} />
-                                        <input placeholder="tipo (String, Int, ...)" value={attr.type} onChange={e => setEditModal(m => {
+                                        <input placeholder="tipo (String, Int…)" aria-label="Tipo del atributo" value={attr.type} onChange={e => setEditModal(m => {
                                             const arr = [...m.attributesArr];
                                             arr[idx] = { ...arr[idx], type: e.target.value };
                                             return { ...m, attributesArr: arr };
                                         })} />
-                                        <button type="button" onClick={() => setEditModal(m => ({ ...m, attributesArr: m.attributesArr.filter((_, i) => i !== idx) }))} title="Eliminar" style={{ padding: 6, backgroundColor: 'red' }}>
-                                            <FcDeleteDatabase />
+                                        <button type="button" className="modal-row-delete" title="Eliminar atributo" aria-label="Eliminar atributo" onClick={() => setEditModal(m => ({ ...m, attributesArr: m.attributesArr.filter((_, i) => i !== idx) }))}>
+                                            <Trash2 size={15} />
                                         </button>
                                     </div>
                                 ))}
                             </div>
 
-                            {/* Métodos dinámicos */}
-                            {/* <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
-                                <label style={{ margin: 0 }}>Métodos:</label>
-                                <button type="button" onClick={() => setEditModal(m => ({ ...m, methodsArr: [...m.methodsArr, { name: '', returns: '' }] }))} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: '#28a745', color: '#fff', border: 'none', borderRadius: 4 }}>
-                                    <FaPlus /> Agregar método
-                                </button>
-                            </div> */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+                            <div className="modal-section">
+                                <div className="modal-section-head">
+                                    <h4>Métodos</h4>
+                                    <button type="button" className="chip-btn" onClick={() => setEditModal(m => ({ ...m, methodsArr: [...m.methodsArr, { name: '', returns: '' }] }))}>
+                                        <Plus size={13} /> Agregar
+                                    </button>
+                                </div>
+                                {editModal.methodsArr.length === 0 && <div className="modal-empty">Sin métodos. Son opcionales.</div>}
                                 {editModal.methodsArr.map((mt, idx) => (
-                                    <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, alignItems: 'center' }}>
-                                        <input placeholder="nombre" value={mt.name} onChange={e => setEditModal(m => {
+                                    <div key={idx} className="modal-row">
+                                        <input placeholder="nombre" aria-label="Nombre del método" value={mt.name} onChange={e => setEditModal(m => {
                                             const arr = [...m.methodsArr];
                                             arr[idx] = { ...arr[idx], name: e.target.value };
                                             return { ...m, methodsArr: arr };
                                         })} />
-                                        <input placeholder="retorna (void, String, ...)" value={mt.returns} onChange={e => setEditModal(m => {
+                                        <input placeholder="retorna (void, String…)" aria-label="Tipo de retorno" value={mt.returns} onChange={e => setEditModal(m => {
                                             const arr = [...m.methodsArr];
                                             arr[idx] = { ...arr[idx], returns: e.target.value };
                                             return { ...m, methodsArr: arr };
                                         })} />
-                                        <button type="button" onClick={() => setEditModal(m => ({ ...m, methodsArr: m.methodsArr.filter((_, i) => i !== idx) }))} title="Eliminar" style={{ padding: 6, backgroundColor: 'red' }}>
-                                            <FcDeleteDatabase />
+                                        <button type="button" className="modal-row-delete" title="Eliminar método" aria-label="Eliminar método" onClick={() => setEditModal(m => ({ ...m, methodsArr: m.methodsArr.filter((_, i) => i !== idx) }))}>
+                                            <Trash2 size={15} />
                                         </button>
                                     </div>
                                 ))}
                             </div>
-                            <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-                                <button type="submit">Guardar</button>
-                                <button type="button" onClick={() => setEditModal({ ...editModal, visible: false })}>Cancelar</button>
-                            </div>
+
+                            <footer className="modal-foot">
+                                <button type="button" className="btn-ghost" onClick={() => setEditModal({ ...editModal, visible: false })}>Cancelar</button>
+                                <button type="submit" className="btn-save">Guardar cambios</button>
+                            </footer>
                         </form>
                     </div>
                 </div>
             )}
 
-            {/* Botón flotante de AudioIA (oculto para vista) */}
-            {myRole !== 'vista' && (
-                <>
-                    <div className='audio-toggle-container'>
-                        <button className='audio-toggle-btn' onClick={() => setOpen(!open)} title={open ? 'Ocultar AudioIA' : 'Mostrar AudioIA'}>
-                            <FcReddit size={45} />
-                        </button>
-                    </div>
-                    <section className={`audioia-section${open ? ' open' : ''}`}>
-                        {open && <AudioIAPage />}
-                    </section>
-                </>
+            {/* Avisos flotantes */}
+            {toasts.length > 0 && (
+                <div className="toast-stack" role="status" aria-live="polite">
+                    {toasts.map(t => (
+                        <div key={t.id} className={`toast ${t.kind}`}>
+                            <span className="toast-icon">{t.kind === 'success' ? '✓' : t.kind === 'error' ? '!' : 'i'}</span>
+                            <span className="toast-message">{t.message}</span>
+                            <button type="button" className="toast-close" onClick={() => dismissToast(t.id)} aria-label="Cerrar aviso"><X size={13} /></button>
+                        </div>
+                    ))}
+                </div>
             )}
-
-            {/* Colaboradores Panel */}
-            <div className='collab-toggle-container'>
-                <button className='collab-toggle-btn' onClick={() => setOpenCollab(!openCollab)} title={openCollab ? 'Ocultar Colaboradores' : 'Mostrar Colaboradores'}>
-                    👥
-                </button>
-            </div>
-            <section className={`collab-section${openCollab ? ' open' : ''}`}>
-                {openCollab && (
-                    <div className='collab-panel'>
-                        <div className='collab-head'>
-                            <strong>Colaboradores</strong>
-                            <span style={{ marginLeft: 8, fontSize: 12, opacity: 0.8 }}>
-                                {isOwner ? '(Eres el creador)' : '(Solo lectura)'}
-                            </span>
-                            <button style={{ marginLeft: 'auto' }} onClick={loadServerCollaborators}>↻</button>
-                        </div>
-                        <div className='collab-list'>
-                            {serverCollabs.length === 0 && <div className='empty'>Sin colaboradores aún.</div>}
-                            {serverCollabs.map(c => {
-                                const isCreatorRow = !!c.isCreator;
-                                return (
-                                    <div key={c.userId} className='collab-item'>
-                                        <div>
-                                            <div className='name'>{c.name}{isCreatorRow ? ' (Creador)' : ''}</div>
-                                            <div className='meta'>{c.email || 'Sin email'}</div>
-                                        </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <select
-                                                value={c.role}
-                                                disabled={!isOwner || isCreatorRow}
-                                                onChange={async (e) => {
-                                                    const newRole = e.target.value as 'editor' | 'vista';
-                                                    try {
-                                                        await projectApi.updateCollaboratorRole(Number(projectId), c.userId, newRole);
-                                                        addActivity(String(projectId), { type: 'note', message: `Rol de ${c.name} cambiado a ${newRole}`, by: undefined });
-                                                        await loadServerCollaborators();
-                                                    } catch (err: any) {
-                                                        console.error('No se pudo actualizar el rol:', err);
-                                                        alert('No se pudo actualizar el rol. ¿Eres el creador del proyecto?');
-                                                    }
-                                                }}
-                                            >
-                                                <option value='editor'>editor</option>
-                                                <option value='vista'>vista</option>
-                                            </select>
-                                            {isOwner && !isCreatorRow && (
-                                                <button
-                                                    className='icon danger'
-                                                    onClick={async () => {
-                                                        if (!projectId) return;
-                                                        if (!confirm(`¿Quitar a ${c.name} del proyecto?`)) return;
-                                                        try {
-                                                            await projectApi.removeCollaborator(Number(projectId), c.userId);
-                                                            addActivity(String(projectId), { type: 'note', message: `Se removió a ${c.name} del proyecto`, by: undefined });
-                                                            await loadServerCollaborators();
-                                                        } catch (err) {
-                                                            console.error('Error removiendo colaborador:', err);
-                                                            alert('No se pudo remover al colaborador.');
-                                                        }
-                                                    }}
-                                                >✖</button>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                        {isOwner && (
-                            <div className='collab-form'>
-                                <input placeholder='Email del colaborador (requerido)' value={collabDraft.email} onChange={e => setCollabDraft(d => ({ ...d, email: e.target.value }))} />
-                                <select value={collabDraft.role} onChange={e => setCollabDraft(d => ({ ...d, role: e.target.value as any }))}>
-                                    <option value='editor'>Editor</option>
-                                    <option value='vista'>Vista</option>
-                                </select>
-                                <button className='ai-btn primary' onClick={async () => {
-                                    // Preferir projectId de la URL (param) y fallback a localStorage
-                                    const pidRaw = (typeof projectId !== 'undefined' && projectId) ? projectId : getActiveProjectId();
-                                    if (!pidRaw || !collabDraft.email?.trim()) {
-                                        alert('Por favor ingresa el correo del usuario a invitar y asegúrate de estar en un proyecto válido.');
-                                        return;
-                                    }
-                                    const pidNum = Number(pidRaw);
-                                    if (Number.isNaN(pidNum) || pidNum <= 0) {
-                                        alert('ID de proyecto inválido. Recarga la página o abre el proyecto desde el panel de proyectos.');
-                                        return;
-                                    }
-
-                                    // Verificar token presente
-                                    const token = localStorage.getItem('token');
-                                    if (!token) {
-                                        alert('No estás autenticado. Inicia sesión antes de invitar colaboradores.');
-                                        return;
-                                    }
-
-                                    try {
-                                        // Obtener permisos disponibles y elegir según rol
-                                        const permisos = await invitationApi.getPermissions();
-                                        const roleLower = collabDraft.role?.toLowerCase() || 'editor';
-                                        let permisoEncontrado = permisos.find(p => (p.nombre || '').toLowerCase().includes(roleLower));
-                                        if (!permisoEncontrado) permisoEncontrado = permisos[0];
-                                        const permisoId = permisoEncontrado ? permisoEncontrado.id : 2;
-
-                                        // Enviar invitación al backend (usa solo email)
-                                        await invitationApi.sendInvitation({ projectId: pidNum, toUserEmail: collabDraft.email.trim(), permissionId: permisoId, mensaje: `Invitación para colaborar como ${collabDraft.role}` });
-
-                                        // Registrar actividad localmente
-                                        addActivity(String(pidNum), { type: 'note', message: `Invitación enviada a ${collabDraft.email.trim()} como ${collabDraft.role}`, by: undefined });
-                                        setActivities(getActivities(String(pidNum)));
-
-                                        // Limpiar formulario
-                                        setCollabDraft({ name: '', email: '', role: 'editor' });
-
-                                        // Refrescar invitaciones en el store
-                                        dispatch(fetchSentInvitations() as any);
-                                        dispatch(fetchReceivedInvitations() as any);
-                                        // Intentar refrescar colaboradores si el backend los incluye inmediatamente al aceptar; por ahora solo recargamos lista
-                                        await loadServerCollaborators();
-                                    } catch (err: any) {
-                                        console.error('Error enviando invitación:', err);
-                                        const status = err?.response?.status;
-                                        if (status === 403) {
-                                            alert('No tienes permisos para invitar: el servidor respondió 403 (Solo el creador puede enviar invitaciones). Asegúrate de estar en el proyecto correcto y ser el creador.');
-                                        } else if (status === 404) {
-                                            alert('Usuario destinatario no encontrado en el sistema (404). El correo debe corresponder a un usuario registrado.');
-                                        } else {
-                                            alert('No se pudo enviar la invitación. Revisa la consola para más detalles.');
-                                        }
-                                    }
-                                }}>Agregar</button>
-                            </div>
-                        )}
-                    </div>
-                )}
-            </section>
-
-            {/* Actividades Panel */}
-            <div className='activity-toggle-container'>
-                <button className='activity-toggle-btn' onClick={() => setOpenActivity(!openActivity)} title={openActivity ? 'Ocultar Actividades' : 'Mostrar Actividades'}>
-                    📝
-                </button>
-            </div>
-            <section className={`activity-section${openActivity ? ' open' : ''}`}>
-                {openActivity && (
-                    <div className='activity-panel'>
-                        <div className='collab-head'>
-                            <strong>Actividad del proyecto</strong>
-                        </div>
-                        <div className='activity-list'>
-                            {activities.length === 0 && <div className='empty'>Aún no hay actividad.</div>}
-                            {activities.map(a => (
-                                <div key={a.id} className='activity-item'>
-                                    <div className='meta-time'>{new Date(a.at).toLocaleString()}</div>
-                                    <div className='message'>{a.message}</div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-            </section>
 
             {/* Modal de Importar Imagen */}
             <ImportImageModal

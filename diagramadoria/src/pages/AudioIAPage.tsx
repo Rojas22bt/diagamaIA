@@ -1,7 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from "react";
-import { Typography, Paper, Tabs, Tab, IconButton } from "@mui/material";
-import MicIcon from "@mui/icons-material/Mic";
-import StopCircleIcon from "@mui/icons-material/StopCircle";
+import { Mic, Square, Loader2, Sparkles, Type } from "lucide-react";
 import { suggestActionsFromText, transcribeAudio, type ActionSuggestion } from "../ai/openaiClient";
 
 interface AudioRecorderProps {
@@ -24,7 +22,7 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
         clearTimeout(stopTimerRef.current);
         stopTimerRef.current = null;
       }
-      try { mediaRecorderRef.current?.stop(); } catch {}
+      try { mediaRecorderRef.current?.stop(); } catch { /* noop */ }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
@@ -50,14 +48,14 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
         'audio/ogg;codecs=opus',
         'audio/mp4',
       ];
-      const mimeType = (MediaRecorder as any).isTypeSupported
-        ? candidates.find((t) => (MediaRecorder as any).isTypeSupported(t)) || ''
+      const mimeType = MediaRecorder.isTypeSupported
+        ? candidates.find((t) => MediaRecorder.isTypeSupported(t)) || ''
         : '';
       const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
       chunksRef.current = [];
 
-      mr.ondataavailable = (e: any) => {
+      mr.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
       };
       mr.onstop = async () => {
@@ -81,7 +79,7 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
       setIsRecording(true);
       if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
       stopTimerRef.current = window.setTimeout(() => {
-        try { mr.stop(); } catch {}
+        try { mr.stop(); } catch { /* noop */ }
         setIsRecording(false);
       }, MAX_RECORDING_MS);
     } catch (err) {
@@ -95,7 +93,7 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
       clearTimeout(stopTimerRef.current);
       stopTimerRef.current = null;
     }
-    try { mediaRecorderRef.current?.stop(); } catch {}
+    try { mediaRecorderRef.current?.stop(); } catch { /* noop */ }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -104,28 +102,24 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
   };
 
   return (
-    <Paper className="ai-card" elevation={3}>
-      <div className="ai-head">
-        <Typography variant="subtitle1">Entrada por voz</Typography>
-        <IconButton
-          color={isRecording ? 'error' : 'primary'}
-          size="small"
-          aria-label={isRecording ? 'Detener grabación' : 'Iniciar grabación'}
-          onClick={isRecording ? stopRecording : startRecording}
-          disabled={isTranscribing}
-        >
-          {isRecording ? <StopCircleIcon /> : <MicIcon />}
-        </IconButton>
-      </div>
-      <div className="ai-voice">
-        <Typography variant="body2" color={isRecording ? 'error' : 'textSecondary'}>
-          {isRecording ? 'Grabando 10 segundos... (haz clic para detener)' : 'Haz clic en el micrófono para grabar 10s'}
-        </Typography>
-        {isTranscribing && (
-          <Typography variant="body2" style={{ color: '#00d1b2' }}>Procesando audio...</Typography>
-        )}
-      </div>
-    </Paper>
+    <div className="voice-card">
+      <button
+        type="button"
+        className={`voice-mic${isRecording ? ' recording' : ''}`}
+        aria-label={isRecording ? 'Detener grabación' : 'Iniciar grabación'}
+        onClick={isRecording ? stopRecording : startRecording}
+        disabled={isTranscribing}
+      >
+        {isTranscribing ? <Loader2 size={26} className="spin" /> : isRecording ? <Square size={24} /> : <Mic size={26} />}
+      </button>
+      <p className="voice-hint">
+        {isTranscribing
+          ? 'Procesando audio…'
+          : isRecording
+            ? 'Grabando 10 segundos… haz clic para detener'
+            : 'Haz clic en el micrófono para grabar 10 segundos'}
+      </p>
+    </div>
   );
 }
 
@@ -150,69 +144,69 @@ const AudioIAPage: React.FC = () => {
   };
 
   return (
-    <div className="ai-panel" style={{ padding: '20px', backgroundColor: '#1e1e2f', borderRadius: '10px', color: '#fff' }}>
-      <div className="ai-panel__top" style={{ marginBottom: '20px', textAlign: 'center' }}>
-        <Typography variant="h4" style={{ fontWeight: 'bold', color: '#00d1b2' }}>Asistente IA</Typography>
-        <Tabs
-          value={tab}
-          onChange={(_, v) => setTab(v)}
-          TabIndicatorProps={{ style: { backgroundColor: '#00d1b2' } }}
-          style={{ marginTop: '10px' }}
-        >
-          <Tab label="Voz" value="voz" style={{ color: '#fff', fontWeight: 'bold' }} />
-          <Tab label="Texto" value="texto" style={{ color: '#fff', fontWeight: 'bold' }} />
-        </Tabs>
+    <div className="voice-panel">
+      <div className="voice-tabs" role="tablist" aria-label="Modo de entrada">
+        <button type="button" role="tab" aria-selected={tab === 'voz'} className={tab === 'voz' ? 'active' : ''} onClick={() => setTab('voz')}>
+          <Mic size={14} /> Voz
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'texto'} className={tab === 'texto' ? 'active' : ''} onClick={() => setTab('texto')}>
+          <Type size={14} /> Texto
+        </button>
       </div>
+
       {tab === 'voz' && (
-        <div style={{ textAlign: 'center' }}>
-          <AudioRecorder
-            onTranscript={async (t) => {
-              setIsCallingAI(true);
-              const suggestions = await suggestActionsFromText(t);
-              setAiResults(suggestions);
-              setIsCallingAI(false);
-            }}
-          />
-          {isCallingAI && <Typography style={{ color: '#00d1b2', marginTop: '10px' }}>Procesando...</Typography>}
-        </div>
+        <AudioRecorder
+          onTranscript={async (t) => {
+            setIsCallingAI(true);
+            const suggestions = await suggestActionsFromText(t);
+            setAiResults(suggestions);
+            setIsCallingAI(false);
+          }}
+        />
       )}
+
       {tab === 'texto' && (
-        <div style={{ textAlign: 'center' }}>
+        <div className="voice-text">
           <textarea
             value={manualPrompt}
             onChange={(e) => setManualPrompt(e.target.value)}
-            placeholder="Escribe tu consulta aquí..."
-            style={{ width: '100%', height: '100px', borderRadius: '5px', padding: '10px', marginBottom: '10px' }}
+            placeholder="Describe la acción que quieres aplicar al diagrama…"
+            aria-label="Consulta para el asistente"
           />
           <button
+            type="button"
+            className="ai-btn primary"
+            disabled={!manualPrompt.trim() || isCallingAI}
             onClick={async () => {
               setIsCallingAI(true);
               const suggestions = await suggestActionsFromText(manualPrompt);
               setAiResults(suggestions);
               setIsCallingAI(false);
             }}
-            style={{ backgroundColor: '#00d1b2', color: '#fff', padding: '10px 20px', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
           >
-            Generar sugerencia
+            {isCallingAI ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />} Generar sugerencia
           </button>
-          {isCallingAI && <Typography style={{ color: '#00d1b2', marginTop: '10px' }}>Procesando...</Typography>}
         </div>
       )}
-      <div style={{ marginTop: '20px', backgroundColor: '#2e2e3f', padding: '10px', borderRadius: '5px' }}>
-        <Typography variant="h6" style={{ color: '#00d1b2' }}>Resultados:</Typography>
-        <pre style={{ color: '#fff', overflowX: 'auto' }}>{aiResultPretty}</pre>
-        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+
+      <div className="voice-results">
+        <h4>Resultados</h4>
+        {isCallingAI && <p className="voice-hint"><Loader2 size={13} className="spin" /> Procesando…</p>}
+        <pre>{aiResultPretty}</pre>
+        <div className="voice-actions">
           <button
+            type="button"
+            className="btn-ghost"
             onClick={() => applySuggestion(aiResults[0])}
             disabled={aiResults.length === 0 || aiResults[0]?.type === 'noop'}
-            style={{ backgroundColor: '#1abc9c', color: '#fff', padding: '8px 12px', border: 'none', borderRadius: 6, cursor: 'pointer' }}
           >
-            Aplicar 1º resultado
+            Aplicar 1.º resultado
           </button>
           <button
+            type="button"
+            className="ai-btn primary"
             onClick={() => applyAll(aiResults)}
             disabled={aiResults.length === 0}
-            style={{ backgroundColor: '#10b981', color: '#fff', padding: '8px 12px', border: 'none', borderRadius: 6, cursor: 'pointer' }}
           >
             Aplicar todos
           </button>

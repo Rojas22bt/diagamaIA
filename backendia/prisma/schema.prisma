@@ -152,6 +152,7 @@ model ValidationNotice {
   title          String
   explanation    String
   recommendation String
+  proposal       Json?
   affected       Json
   createdAt      DateTime               @default(now())
   resolvedAt     DateTime?

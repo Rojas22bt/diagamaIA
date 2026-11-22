@@ -63,7 +63,7 @@ test('Sprint 2 API / database / 3 sockets: results, reconnect, isolation, revoke
     };
     for (let i = 0; i < 3; i++) {
       const socket = await connect(i);
-      const result = event(socket, 'validation-result', value => value.status === 'ready');
+      const result = event(socket, 'validation-result', value => value.status === 'partial');
       socket.emit('join-project', projectId);
       const delivered = await result;
       assert.equal(delivered.projectId, String(projectId));
@@ -76,6 +76,31 @@ test('Sprint 2 API / database / 3 sockets: results, reconnect, isolation, revoke
     const run = await prisma.validationRun.findFirst({ where: { projectId, snapshotHash: initial.snapshotId }, include: { notices: true } });
     assert.ok(run); assert.equal(run.notices.length, initial.notices.length);
     assert.equal((await api(`/${projectId}/validation`, 3)).status, 403);
+    const notice = initial.notices.find(item => item.ruleCode === 'R05');
+    const historyPath = `/${projectId}/validation/decisions`;
+    const decisionPath = `/${projectId}/validation/notices/${notice.id}/decisions`;
+    const accept = { type: 'ACCEPTED', previousId: null };
+    assert.equal((await api(historyPath, 3)).status, 403);
+    assert.equal((await api(decisionPath, 2, 'POST', accept)).status, 403);
+    const noticeChanged = event(clients[2], 'validation-decisions-changed');
+    const [first, repeated] = await Promise.all([
+      api(decisionPath, 0, 'POST', accept),
+      api(decisionPath, 0, 'POST', accept),
+    ]);
+    assert.equal(first.status, 200);
+    assert.equal(repeated.status, 200);
+    const accepted = await first.json();
+    assert.equal((await repeated.json()).id, accepted.id);
+    assert.equal(await noticeChanged, String(projectId));
+    assert.equal((await api(decisionPath, 1, 'POST', { type: 'REJECTED', previousId: null })).status, 409);
+    const reversal = await api(decisionPath, 1, 'POST', { type: 'REJECTED', previousId: accepted.id });
+    assert.equal(reversal.status, 200);
+    const history = await (await api(historyPath, 2)).json();
+    assert.deepEqual(history.entries.map(entry => entry.type), ['REJECTED', 'ACCEPTED']);
+    assert.equal(history.entries[0].actor.nombre, 'editor');
+    assert.equal(history.entries[0].snapshotHash, initial.snapshotId);
+    assert.equal((await prisma.validationNotice.findUnique({ where: { id: notice.id } })).status, 'ACTIVE');
+    assert.deepEqual((await prisma.proyecto.findUnique({ where: { id_proyecto: projectId } })).diagrama_json, original);
     assert.equal((await api('/not-an-id/validation')).status, 400);
     assert.equal((await api(`/${projectId}/diagram`, 2, 'PUT', { diagrama_json: original })).status, 403);
     const deniedWrite = event(clients[2], 'error');
@@ -96,11 +121,13 @@ test('Sprint 2 API / database / 3 sockets: results, reconnect, isolation, revoke
     const results = await Promise.all(updates);
     assert.ok(results.every(value => value.notices.length === 0));
     assert.ok(results.every(value => value.snapshotId === results[0].snapshotId));
+    assert.equal((await api(decisionPath, 0, 'POST', accept)).status, 409);
     assert.equal(crossProject.filter(value => value.projectId === String(projectId)).length, 0);
     clients[2].disconnect();
     const viewer = await connect(2);
     const recovered = event(viewer, 'validation-result', value => value.status === 'ready'); viewer.emit('join-project', projectId);
     assert.equal((await recovered).snapshotId, results[0].snapshotId);
+    assert.equal((await (await api(historyPath, 2)).json()).entries.length, 2);
 
     // Delta updates must never overwrite the full saved diagram.
     const delta = event(clients[1], 'diagram-updated', value => value.changeType === 'update_class');
@@ -118,6 +145,25 @@ test('Sprint 2 API / database / 3 sockets: results, reconnect, isolation, revoke
     assert.match(partialResult.message, /OpenAI/);
     assert.equal(revoked.length, 0);
     assert.equal((await api(`/${projectId}/validation`, 2)).status, 403);
+    assert.equal((await api(historyPath, 2)).status, 403);
+
+    // Seed the model's structured alternatives; the real decision endpoint must apply only one.
+    for (const kind of ['connect','delete']) {
+      await prisma.proyecto.update({where:{id_proyecto:projectId},data:{diagrama_json:original}});
+      const proposal = kind==='delete' ? {kind,isolatedId:2} : {kind,isolatedId:2,from:2,to:1,type:'asociacion',originCard:'*',destCard:'1',verb:'pertenece'};
+      const child = await prisma.validationNotice.create({data:{runId:run.id,fingerprint:kind,ruleCode:'S04',severity:'RECOMMENDATION',origin:'SEMANTIC',
+        title:kind,explanation:'Opción de prueba',recommendation:kind,affected:[{kind:'class',displayId:2}],proposal}});
+      const path = '/'+projectId+'/validation/notices/'+child.id+'/decisions';
+      assert.equal((await api(path,2,'POST',accept)).status,403);
+      const change = event(clients[1],'diagram-updated',e => e.changeType === (kind==='delete'?'delete_element':'create_relation'));
+      const response = await api(path,0,'POST',accept);
+      assert.equal(response.status,200);
+      assert.deepEqual((await response.json()).update,await change);
+      const stored = (await prisma.proyecto.findUnique({where:{id_proyecto:projectId}})).diagrama_json;
+      assert.equal(stored.classes.length,kind==='delete'?1:2);
+      assert.equal(stored.relations.length,kind==='delete'?0:1);
+      assert.equal((await api(path,0,'POST',accept)).status,409);
+    }
   } finally {
     clients.forEach(socket => socket.disconnect());
     const exited = once(server, 'exit'); server.kill(); await exited;

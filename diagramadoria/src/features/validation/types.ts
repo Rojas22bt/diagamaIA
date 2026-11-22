@@ -8,6 +8,7 @@ export type ElementReference =
   | { kind: 'relation'; id: string };
 
 export interface ValidationNotice {
+  proposal?: {kind: 'delete' | 'connect'; isolatedId: number};
   id: string;
   projectId: string;
   snapshotId: string;

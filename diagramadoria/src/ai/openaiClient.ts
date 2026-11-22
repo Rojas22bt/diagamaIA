@@ -83,11 +83,11 @@ export function applyActionToDiagram(action: ActionSuggestion, diagram: DiagramM
         const exists = updated.relations.some(r =>
           r.fromDisplayId === originId &&
           r.toDisplayId === destId &&
-          r.type === action.relationType
+          r.type === (action.relationType || 'asociacion') && r.verb === action.verb && r.originCard === action.originCard && r.destCard === action.destCard
         );
         if (!exists) {
           updated.relations.push({
-            id: 'r-' + (updated.relations.length + 1),
+            id: crypto.randomUUID(),
             fromDisplayId: originId,
             toDisplayId: destId,
             type: action.relationType || 'asociacion',
@@ -103,6 +103,7 @@ export function applyActionToDiagram(action: ActionSuggestion, diagram: DiagramM
       const originId = action.originNumber ?? resolveDisplayIdByName(action.originName);
       const destId = action.destNumber ?? resolveDisplayIdByName(action.destName);
       if (typeof originId === 'number' && typeof destId === 'number') {
+        if (updated.relations.filter(r => r.fromDisplayId === originId && r.toDisplayId === destId).length !== 1) break;
         updated.relations = updated.relations.map(r => {
           if (r.fromDisplayId === originId && r.toDisplayId === destId) {
             return {
@@ -121,6 +122,7 @@ export function applyActionToDiagram(action: ActionSuggestion, diagram: DiagramM
     case 'delete_relation': {
       const originId = action.originNumber ?? resolveDisplayIdByName((action as any).originName);
       const destId = action.destNumber ?? resolveDisplayIdByName((action as any).destName);
+      if (updated.relations.filter(r => r.fromDisplayId === originId && r.toDisplayId === destId).length !== 1) break;
       updated.relations = updated.relations.filter(r => !(r.fromDisplayId === originId && r.toDisplayId === destId));
       break;
     }

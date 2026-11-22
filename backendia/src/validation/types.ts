@@ -13,6 +13,7 @@ export interface DiagramRelation {
   fromDisplayId: number;
   toDisplayId: number;
   type: string;
+  associationClass?: { name: string; attributes: DiagramClass['attributes'] };
   originCard: string;
   destCard: string;
   verb: string;
@@ -22,6 +23,7 @@ export interface Diagram {
   relations: DiagramRelation[];
 }
 export interface Finding {
+  proposal?: import('./isolation.js').IsolationProposal;
   ruleCode: string;
   severity: 'error' | 'warning' | 'recommendation';
   origin: 'rules' | 'graph' | 'semantic';

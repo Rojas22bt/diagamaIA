@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware.js';
-import { getValidation } from '../controllers/validation.controllers.js';
+import { getValidation, getValidationDecisions, postValidationDecision } from '../controllers/validation.controllers.js';
 import {
     createProject,
     getUserProjects,
@@ -25,6 +25,8 @@ router.get('/', getUserProjects);
 // Obtener proyecto específico
 router.get('/:id', getProject);
 router.get('/:id/validation', getValidation);
+router.get('/:id/validation/decisions', getValidationDecisions);
+router.post('/:id/validation/notices/:noticeId/decisions', postValidationDecision);
 
 // Actualizar diagrama del proyecto
 router.put('/:id/diagram', updateProjectDiagram);

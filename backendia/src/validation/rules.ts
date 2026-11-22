@@ -1,15 +1,12 @@
+import { reviewNormalization } from './normalization.js';
 import { normalizeName } from './diagram.js';
 import type { Diagram, Finding, Reference } from './types.js';
 
-export function multiplicity(value: string): { lower: bigint; upper: bigint | null } | null {
-  if (!value) return { lower: 1n, upper: 1n }; // UML omitted multiplicity defaults to one.
-  if (value === '*') return { lower: 0n, upper: null };
-  const match = /^(\d+)(?:\.\.(\d+|\*))?$/.exec(value);
-  if (!match?.[1]) return null;
-  const lower = BigInt(match[1]);
-  const upper = match[2] === '*' ? null : BigInt(match[2] ?? match[1]);
-  return upper !== null && upper < lower ? null : { lower, upper };
-}
+import { multiplicity, allowsMany, type Multiplicity } from './multiplicity.js';
+export { multiplicity };
+
+const exactlyOne = ({ lower, upper }: Multiplicity) => lower === 1n && upper === 1n;
+const formatRange = ({ lower, upper }: Multiplicity) => `${lower}..${upper ?? '*'}`;
 
 export function checkRules(diagram: Diagram): Finding[] {
   const findings: Finding[] = [];
@@ -28,10 +25,17 @@ export function checkRules(diagram: Diagram): Finding[] {
     }
     for (const [name, references] of groups) if (references.length > 1) {
       add('R05', `Nombre repetido: ${name}`, `El nombre «${name}» se repite ${scope}, comparando sin mayúsculas ni acentos.`,
-        'Revisa si son elementos distintos y asigna nombres que permitan diferenciarlos.', references);
+        'Revisa si son elementos distintos y asigna nombres que permitan diferenciarlos.', [...new Set(references)]);
     }
   };
-  duplicates(diagram.classes.map(item => ({ name: item.name, reference: { kind: 'class', displayId: item.displayId } })), 'entre las clases');
+  const namedClasses = diagram.classes.map(item => ({name:item.name, reference:{kind:'class',displayId:item.displayId} as Reference}));
+  for (const r of diagram.relations) {
+    if (!r.associationClass) continue;
+    const reference: Reference = {kind:'relation', id:r.id};
+    namedClasses.push({name:r.associationClass.name, reference});
+    duplicates(r.associationClass.attributes.map(a => ({name:a.name,reference})), 'en la clase de asociación ' + r.associationClass.name);
+  }
+  duplicates(namedClasses, 'entre las clases');
   for (const item of diagram.classes) duplicates(item.attributes.map(attribute => ({ name: attribute.name,
     reference: { kind: 'attribute', displayId: item.displayId, name: attribute.name } })), `en la clase ${item.name}`);
   for (const relation of diagram.relations) {
@@ -53,19 +57,23 @@ export function checkRules(diagram: Diagram): Finding[] {
       if (categoryIsSource || categoryIsTarget) {
         const categories = categoryIsSource ? from : to;
         const products = categoryIsSource ? to : from;
-        if ((categories.upper === null || categories.upper > 1n) && products.lower === 1n && products.upper === 1n) {
-          add('R07', 'Posible inversión de multiplicidades entre Categoría y Producto',
-            'El diagrama permite varias categorías por producto y exige exactamente un producto por categoría.',
-            'Si cada producto debe pertenecer a una sola categoría y cada categoría debe tener uno o más productos, coloca 1..1 junto a Categoría y 1..* junto a Producto. Si admites categorías vacías, usa 0..* junto a Producto.',
+        if (!exactlyOne(categories) || !allowsMany(products)) {
+          const title = exactlyOne(categories) && exactlyOne(products)
+            ? 'Asociación uno a uno entre Categoría y Producto para revisar'
+            : 'Multiplicidades entre Categoría y Producto para revisar';
+          add('R07', title,
+            `El diagrama indica ${formatRange(categories)} categorías por producto y ${formatRange(products)} productos por categoría.`,
+            'Si cada producto pertenece a una sola categoría y una categoría puede agrupar varios productos, coloca 1..1 junto a Categoría. Junto a Producto, usa 0..* si permites categorías vacías o 1..* si exiges al menos un producto.',
             affected, 'recommendation');
+          continue;
         }
       }
     }
     if (!from || !to) add('R01', 'Cantidad de participantes inválida', `La relación contiene «${relation.originCard || '1'}» y «${relation.destCard || '1'}». Los límites deben ser enteros no negativos y estar en orden.`, 'Usa valores como 1, *, 0..* o 1..5.', affected);
-    if (relation.type === 'asociacion' && from && to && (from.upper === null || from.upper > 1n) && (to.upper === null || to.upper > 1n)) {
-      add('R04', 'Relación muchos a muchos para revisar', 'Ambos extremos admiten varios participantes. El editor no identifica clases de asociación, por lo que no puede confirmar si existe una clase intermedia.',
+    if (!relation.associationClass && relation.type === 'asociacion' && from && to && allowsMany(from) && allowsMany(to)) {
+      add('R04', 'Relación muchos a muchos para revisar', 'Ambos extremos admiten varios participantes. Esta asociación guardada no incluye una clase de asociación.',
         'Considera una clase intermedia si necesitas describir datos de la relación. Una relación muchos a muchos puede ser intencional.', affected, 'recommendation');
     }
   }
-  return findings;
+  return findings.concat(reviewNormalization(diagram));
 }

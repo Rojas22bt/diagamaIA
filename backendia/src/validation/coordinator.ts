@@ -16,7 +16,7 @@ interface Entry {
   updatedAt: number;
 }
 type SemanticAnalyzer = typeof analyzeSemantic;
-export const catalogVersion = (): string => `sprint2-v2:names-nfd:composition-warning:${process.env.OPENAI_MODEL || DEFAULT_MODEL}:${PROMPT_VERSION}`;
+export const catalogVersion = (): string => `sprint2-v3:names-nfd:composition-warning:${process.env.OPENAI_MODEL || DEFAULT_MODEL}:${PROMPT_VERSION}`;
 
 export class ValidationCoordinator {
   private readonly entries = new Map<number, Entry>();

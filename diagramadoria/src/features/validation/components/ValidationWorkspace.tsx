@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type * as joint from 'jointjs';
+import { Link2, ShieldAlert, X } from 'lucide-react';
 import type { PanelScenario } from '../types';
 import type { LiveClass, LiveRelation } from '../live';
 import { currentDiagramKey } from '../live';
@@ -9,27 +10,55 @@ import { useNoticeHighlight } from '../hooks/useNoticeHighlight';
 import { NoticeDetail } from './NoticeDetail';
 import { NoticeList } from './NoticeList';
 import { PanelStatus } from './PanelStatus';
+import { DecisionHistory, NoticeDecision } from './ValidationDecisions';
 import '../validation.css';
 
 interface ClassBinding extends LiveClass { element?: joint.dia.Element }
+export interface ValidationSummary { total: number; errors: number; warnings: number }
 interface ValidationWorkspaceProps {
   projectId: string;
   role: string;
+  onDiagramChange?: (update: unknown) => void;
+  onEditRelation?: (id: string) => void;
   classes: readonly ClassBinding[];
   relations: readonly LiveRelation[];
   graph: joint.dia.Graph | null;
   paper: joint.dia.Paper | null;
+  /** Estado controlado del panel (opcional). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Permite integrar el botón de apertura en una barra externa. */
+  showToggle?: boolean;
+  /** Resume los avisos para mostrarlos en un badge externo. */
+  onSummary?: (summary: ValidationSummary) => void;
 }
 
-export function ValidationWorkspace({ projectId, role, classes, relations, graph, paper }: ValidationWorkspaceProps) {
-  const [open, setOpen] = useState(false);
+export function ValidationWorkspace({
+  projectId, role, classes, relations, graph, paper, onEditRelation, onDiagramChange,
+  open: controlledOpen, onOpenChange, showToggle = true, onSummary
+}: ValidationWorkspaceProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (value: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(value);
+    onOpenChange?.(value);
+  };
   const authorized = ['creador', 'editor', 'vista'].includes(role);
   const key = useMemo(() => currentDiagramKey(classes, relations), [classes, relations]);
   const { result, error } = useLiveValidation(projectId, open && authorized, key);
   const scenario: PanelScenario = !authorized ? 'forbidden' : error?.status ?? result?.status ?? 'loading';
   const notices = useMemo(() => authorized && !error && result ? sortNotices(result.notices) : [], [authorized, error, result]);
+  const primary = notices.filter(n => !n.proposal && n.ruleCode !== 'S05');
   const selected = notices.find(notice => notice.id === selectedId);
+  const isolatedClass = selected?.ruleCode === 'G02' ? selected.affected.find(ref => ref.kind === 'class')?.displayId : undefined;
+  const alternatives = isolatedClass === undefined ? [] : notices.filter(n => n.proposal?.isolatedId === isolatedClass || (n.ruleCode === 'S05' && n.affected.some(ref => ref.kind === 'class' && ref.displayId === isolatedClass)));
+  const counts = useMemo(() => ({
+    errors: notices.filter(n => n.severity === 'error').length,
+    warnings: notices.filter(n => n.severity === 'warning').length
+  }), [notices]);
   const bindings = useMemo(() => {
     const map = new Map<string, joint.dia.Cell>();
     if (!result || !graph) return map;
@@ -49,32 +78,106 @@ export function ValidationWorkspace({ projectId, role, classes, relations, graph
   const missingReferences = useNoticeHighlight({ notice: selected, bindings, graph, paper });
   const closePanel = () => { setOpen(false); setSelectedId(null); };
   useEffect(() => {
+    onSummary?.({ total: notices.length, errors: counts.errors, warnings: counts.warnings });
+  }, [notices.length, counts.errors, counts.warnings, onSummary]);
+  useEffect(() => {
     if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') { setOpen(false); setSelectedId(null); } };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (selectedId) setSelectedId(null);
+        else setOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, selectedId]);
 
   return (
     <>
-      <button type="button" className="validation-toggle" disabled={!authorized || !paper}
-        aria-expanded={open} aria-controls="validation-panel" onClick={open ? closePanel : () => setOpen(true)}>
-        ◎ Avisos UML
-      </button>
+      {showToggle && (
+        <button type="button" className={`validation-toggle${open ? ' is-open' : ''}`} disabled={!authorized || !paper}
+          aria-expanded={open} aria-controls="validation-panel" onClick={open ? closePanel : () => setOpen(true)}>
+          <ShieldAlert size={16} /> Avisos UML
+        </button>
+      )}
       {open && (
         <aside id="validation-panel" className="validation-panel" aria-labelledby="validation-title">
           <header className="validation-header">
-            <div><span className="validation-eyebrow">AGENTE DE VALIDACIÓN · SPRINT 2</span><h2 id="validation-title">Avisos del diagrama</h2></div>
-            <button type="button" aria-label="Cerrar panel de avisos" onClick={closePanel}>✕</button>
+            <div className="validation-heading">
+              <span className="validation-eyebrow">AGENTE DE VALIDACIÓN</span>
+              <h2 id="validation-title">Avisos del diagrama</h2>
+            </div>
+            <button type="button" className="validation-close" aria-label="Cerrar panel de avisos" onClick={closePanel}><X size={16} /></button>
           </header>
-          <p className="validation-demo-banner">Revisión del diagrama guardado · Los avisos se actualizan al guardar los cambios.</p>
+          <div className="validation-summary" aria-label="Resumen de avisos">
+            <span className="validation-chip validation-chip-error">{counts.errors} errores</span>
+            <span className="validation-chip validation-chip-warning">{counts.warnings} advertencias</span>
+            <span className="validation-chip validation-chip-neutral">{primary.length} reglas</span>
+          </div>
+          <p className="validation-demo-banner">La revisión se actualiza automáticamente al guardar los cambios del diagrama.</p>
+          {authorized && <div className="validation-decisions">
+            <button type="button" aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}>Historial de decisiones</button>
+            {showHistory && <DecisionHistory key={historyRevision} projectId={projectId} />}
+          </div>}
           <PanelStatus scenario={scenario === 'ready' && notices.length === 0 ? 'empty' : scenario} />
           {(error?.message || result?.message) && <p className="validation-hint" role="status">{error?.message ?? result?.message}</p>}
-          <NoticeList notices={notices} selectedId={selectedId} onSelect={setSelectedId} />
-          {selected && <NoticeDetail notice={selected} missingReferences={missingReferences} />}
-          {notices.length > 0 && !selected && <p className="validation-hint">Selecciona un aviso para ver el detalle y localizar sus elementos.</p>}
-          <footer className="validation-footer">Solo consulta · Las recomendaciones no modifican el diagrama. No encontrar avisos no garantiza que todo sea correcto.</footer>
+          <div className="validation-body">
+            <NoticeList notices={primary} selectedId={selectedId} onSelect={setSelectedId} />
+            {notices.length > 0 && !selected && <p className="validation-hint">Selecciona un aviso para ver el detalle y localizar sus elementos en el lienzo.</p>}
+          </div>
+          <footer className="validation-footer">Las alternativas de una clase aislada se aplican al diagrama cuando aceptas el cambio.</footer>
         </aside>
+      )}
+      {selected && (
+        <div className="validation-modal-overlay" role="presentation" onMouseDown={event => {
+          if (event.target === event.currentTarget) setSelectedId(null);
+        }}>
+          <section className="validation-modal" role="dialog" aria-modal="true" aria-labelledby="validation-modal-title">
+            <header className="validation-modal-header">
+              <div>
+                <span className="validation-eyebrow">DETALLE DE RECOMENDACIÓN</span>
+                <h2 id="validation-modal-title">Análisis del aviso</h2>
+              </div>
+              <button type="button" className="validation-modal-close" aria-label="Cerrar detalle" onClick={() => setSelectedId(null)}>
+                <X size={17} />
+              </button>
+            </header>
+            <div className="validation-modal-body">
+              <NoticeDetail notice={selected} missingReferences={missingReferences} />
+
+              {onEditRelation && role !== 'vista' && selected.affected.filter(ref => ref.kind === 'relation').map(ref =>
+                relations.some(r => r.id === ref.id && r.type === 'asociacion') &&
+                <button key={ref.id} className="validation-link-btn" onClick={() => onEditRelation(ref.id)}>
+                  <Link2 size={15} /> Revisar asociación
+                </button>)}
+
+              {isolatedClass !== undefined && (
+                <section className="validation-alternatives" aria-label="Alternativas para la clase aislada">
+                  <h3>Alternativas para {classes.find(c => c.displayId === isolatedClass)?.name}</h3>
+                  {alternatives.map(option => (
+                    <article key={option.id}>
+                      <h4>{option.title}</h4>
+                      <p>{option.explanation}</p>
+                      <p className="validation-alternative-recommendation">{option.recommendation}</p>
+                      {option.proposal && <NoticeDecision projectId={projectId} noticeId={option.id}
+                        canDecide={role === 'creador' || role === 'editor'}
+                        acceptLabel={option.proposal.kind === 'delete' ? 'Aceptar y eliminar la clase' : 'Aceptar y crear la relación'}
+                        onSaved={update => { if (update) onDiagramChange?.(update); setHistoryRevision(n => n + 1); }} />}
+                    </article>
+                  ))}
+                  {!alternatives.length && <p>{result?.status === 'loading' ? 'La IA está revisando posibles cambios.'
+                    : result?.status === 'partial' ? 'La revisión semántica está incompleta. Puedes conservar la clase y revisarla manualmente.'
+                    : 'La IA no propuso un cambio con fundamento suficiente. Puedes conservar la clase aislada.'}</p>}
+                </section>
+              )}
+
+              {isolatedClass === undefined && result && ['ready', 'partial'].includes(result.status) && (
+                <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id}
+                  canDecide={role === 'creador' || role === 'editor'} onSaved={() => setHistoryRevision(value => value + 1)} />
+              )}
+            </div>
+          </section>
+        </div>
       )}
     </>
   );

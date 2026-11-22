@@ -1,3 +1,5 @@
+import { hasMany } from '../utils/association';
+import { expandAssociations, nameRelationFields } from '../utils/generationAssociations';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import JSZip from 'jszip';
@@ -48,6 +50,7 @@ const DEFAULT_FLUTTER_CONFIG: FlutterConfig = {
 };
 // --- NUEVO: Forzar campo 'id' y normalizar nombres a minúsculas ---
 function normalizeAndForceId(diagram: DiagramModel): DiagramModel {
+  diagram = expandAssociations(diagram);
   const newClasses = diagram.classes.map(cls => {
     // Normalizar nombre de clase a minúsculas
     const normalizedName = cls.name.toLowerCase();
@@ -168,8 +171,8 @@ const getRelType = (
   toSide: 'ManyToOne' | 'OneToMany' | 'OneToOne' | 'ManyToMany' | 'Inheritance' | null;
 } => {
   if (relationType === 'herencia') return { fromSide: null, toSide: 'Inheritance' };
-  const isOriginMany = originCard === '*' || originCard?.includes('*');
-  const isDestMany = destCard === '*' || destCard?.includes('*');
+  const isOriginMany = hasMany(originCard);
+  const isDestMany = hasMany(destCard);
   if (!isOriginMany && !isDestMany) return { fromSide: 'OneToOne', toSide: 'OneToOne' };
   if (!isOriginMany && isDestMany) return { fromSide: 'OneToMany', toSide: 'ManyToOne' };
   if (isOriginMany && !isDestMany) return { fromSide: 'ManyToOne', toSide: 'OneToMany' };
@@ -178,7 +181,9 @@ const getRelType = (
 
 const processRelations = (relations: UMLRelation[], classes: UMLClassNode[]): ProcessedRelation[] => {
   const processed: ProcessedRelation[] = [];
+  const usedFields = new Map(classes.map(c => [c.displayId, new Set(c.attributes.map(a => toFieldName(a.name)))]));
   relations.forEach(rel => {
+    const start = processed.length;
     const from = classes.find(c => c.displayId === rel.fromDisplayId);
     const to = classes.find(c => c.displayId === rel.toDisplayId);
     if (!from || !to) return;
@@ -202,6 +207,7 @@ const processRelations = (relations: UMLRelation[], classes: UMLClassNode[]): Pr
       processed.push({ ownerId: rel.fromDisplayId, relatedId: rel.toDisplayId, ownerClassName: fromName, relatedClassName: toName, fieldName: toName.charAt(0).toLowerCase() + toName.slice(1) + 's', type: 'ManyToMany', isOwner: true, umlType: rel.type });
       processed.push({ ownerId: rel.toDisplayId, relatedId: rel.fromDisplayId, ownerClassName: toName, relatedClassName: fromName, fieldName: fromName.charAt(0).toLowerCase() + fromName.slice(1) + 's', type: 'ManyToMany', isOwner: false, inverse: toName.charAt(0).toLowerCase() + toName.slice(1) + 's', umlType: rel.type });
     }
+    nameRelationFields(processed.slice(start), usedFields);
   });
   return processed;
 };

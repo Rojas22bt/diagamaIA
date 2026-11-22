@@ -18,7 +18,8 @@ if (server) await new Promise((resolve, reject) => {
 });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const evidence = new URL('../../docs/sprint-02/evidence/', import.meta.url);
-await mkdir(evidence, { recursive: true });
+const captureEvidence = process.env.VALIDATION_UI_SKIP_SCREENSHOTS !== '1';
+if (captureEvidence) await mkdir(evidence, { recursive: true });
 const diagram = JSON.parse((await readFile(new URL('../../docs/sprint-01/fixtures/diagram.json', import.meta.url), 'utf8')).replace(/^\uFEFF/, ''));
 diagram.classes[1].name = 'cliente';
 diagram.classes.push({ id: 'c-3', displayId: 3, name: 'Aislada', position: { x: 800, y: 150 }, attributes: [], methods: [] });
@@ -28,6 +29,8 @@ const parsed = parseDiagram(diagram);
 const key = diagramKey(parsed);
 const snapshotId = hash(key);
 const notices = [...checkRules(parsed), ...checkGraph(parsed)].map((finding, i) => ({ ...finding, id: `notice-${i}`, projectId: '1', snapshotId, ruleVersion: 'sprint2-test', status: 'active', createdAt: new Date().toISOString() }));
+const options = ['connect','delete'].map(kind => ({...notices[0], id:'option'+kind, ruleCode:'S04', origin:'semantic', severity:'recommendation',
+  title:kind, affected:[{kind:'class',displayId:3}],proposal:{kind,isolatedId:3}}));
 const results = [];
 try {
   for (const role of ['creador', 'editor', 'vista']) {
@@ -35,6 +38,7 @@ try {
     const page = await context.newPage();
     const errors = [];
     const writes = [];
+    const decisions = [];
     let mode = 'ready';
     page.on('pageerror', error => errors.push(error.message));
     await context.addInitScript(() => {
@@ -44,10 +48,31 @@ try {
     });
     await context.route('http://localhost:3000/api/**', async route => {
       const request = route.request();
+      const url = new URL(request.url());
+      const path = url.pathname;
+      const decisionNoticeId = /^\/api\/projects\/1\/validation\/notices\/([^/]+)\/decisions$/.exec(path)?.[1];
+      if (request.method() === 'POST' && decisionNoticeId) {
+        const { type } = request.postDataJSON();
+        const notice = [...notices,...options].find(item => item.id === decisionNoticeId);
+        const decision = { id: 'decision1', noticeId: notice.id, type, snapshotHash: snapshotId,
+          createdAt: new Date().toISOString(), actor: { nombre: 'Demo' },
+          notice: { title: notice.title, ruleCode: notice.ruleCode } };
+        if (notice.proposal && type === 'ACCEPTED') decision.update = { projectId:1,...(notice.proposal.kind === 'delete'
+          ? {changeType:'delete_element',diagramData:{displayId:3}}
+          : {changeType:'create_relation',diagramData:{relation:{id:'accepted-link',type:'asociacion',fromDisplayId:3,toDisplayId:1,originCard:'*',destCard:'1'}}}) };
+        decisions.unshift(decision);
+        await route.fulfill({ json: decision });
+        return;
+      }
       if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(request.method())) writes.push(request.url());
-      const path = new URL(request.url()).pathname;
+      if (path.endsWith('/validation/decisions')) {
+        const selected = url.searchParams.get('noticeId');
+        const entries = selected ? decisions.filter(item => item.noticeId === selected).slice(0, 1) : decisions;
+        await route.fulfill({ json: { entries, hasMore: false } });
+        return;
+      }
       if (path.endsWith('/validation')) {
-        const body = { projectId: '1', snapshotId, diagramKey: key, status: mode === 'empty' ? 'ready' : mode, message: `Estado de prueba: ${mode}`, notices: ['failed', 'empty'].includes(mode) ? [] : notices };
+        const body = { projectId: '1', snapshotId, diagramKey: key, status: mode === 'empty' ? 'ready' : mode, message: `Estado de prueba: ${mode}`, notices: ['failed', 'empty'].includes(mode) ? [] : [...notices,...options] };
         await route.fulfill({ status: mode === 'forbidden' ? 403 : 200, contentType: 'application/json', body: JSON.stringify(body) });
         return;
       }
@@ -82,7 +107,7 @@ try {
     await page.locator('.validation-notice').filter({ hasText: 'Clase aislada' }).click();
     assert.equal(await page.locator('.paper-host .validation-highlight-error').count(), 0);
     assert.equal(await page.locator('.paper-host .validation-highlight-warning').count(), 1);
-    await page.screenshot({ path: new URL(`panel-${role}.png`, evidence).pathname.replace(/^\/(\w:)/, '$1'), fullPage: true });
+    if (captureEvidence) await page.screenshot({ path: new URL(`panel-${role}.png`, evidence).pathname.replace(/^\/(\w:)/, '$1'), fullPage: true });
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#validation-panel').count(), 0);
     assert.equal(await page.locator('.paper-host [class*="validation-highlight-"]').count(), 0);
@@ -101,15 +126,67 @@ try {
       assert.deepEqual(await exportDiagram(), before);
       await toggle.click();
     }
-    assert.equal(await page.getByRole('button', { name: /^(Aceptar|Rechazar|Aplicar)/ }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: /^Aplicar/ }).count(), 0);
+    if (role === 'vista') {
+      assert.equal(await page.getByRole('button', { name: /^(Aceptar|Rechazar)/ }).count(), 0);
+    } else {
+      await page.locator('.validation-notice').filter({ hasText: 'Clase aislada' }).click();
+      await page.locator('.validation-notice').filter({ hasText: 'Nombre repetido' }).click();
+      await page.getByRole('button', { name: 'Aceptar recomendación' }).click();
+      await page.getByText('Decisión registrada.').waitFor();
+    }
+    await page.getByRole('button', { name: 'Historial de decisiones' }).click();
+    const history = page.getByRole('region', { name: 'Historial de decisiones' });
+    await history.getByText(role === 'vista' ? 'No hay decisiones en esta página.' : /Aceptada por Demo/).waitFor();
     assert.equal(await page.evaluate(() => window.__validationSocketWrites), 0, 'panel must not emit edits');
     assert.deepEqual(writes, []);
     assert.deepEqual(errors, []);
     if (role === 'creador') {
+      await page.getByRole('button', { name: 'Cerrar panel de avisos' }).click();
+      const endpoints = page.locator('.sidebar input[type=number]');
+      await endpoints.nth(0).fill('2');
+      await endpoints.nth(1).fill('1');
+      await page.getByRole('button', { name: /Dibujar Relación/ }).click();
+      const parallel = await exportDiagram();
+      assert.equal(parallel.relations.length, 2);
+      const added = parallel.relations.find(r => r.id !== 'r-1');
+      assert.ok(added.associationClass);
+      const link = page.locator('[model-id="' + added.id + '"]');
+      await link.locator('[joint-selector="box"]').click();
+      const editor = page.getByRole('dialog');
+      const ends = editor.locator('input');
+      await ends.nth(1).fill('0..5');
+      await editor.getByRole('button', { name: 'Intercambiar multiplicidades' }).click();
+      assert.equal(await ends.nth(2).inputValue(), '0..5');
+      await editor.getByLabel('Nombre de la clase').fill('Inscripción');
+      await editor.getByRole('button', { name: 'Añadir atributo' }).click();
+      await editor.getByLabel('Nombre del atributo').fill('fecha');
+      await editor.getByLabel('Tipo del atributo').fill('Date');
+      await editor.getByRole('button', { name: 'Guardar cambios' }).click();
+      const saved = await exportDiagram();
+      const attr = saved.relations.find(r => r.id === added.id).associationClass;
+      assert.deepEqual(attr, { name: 'Inscripción', attributes: [{name:'fecha',type:'Date'}] });
+      await page.locator('input[type=file][accept="application/json"]').setInputFiles({ name: 'parallel.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)) });
+      await link.getByText('fecha: Date', {exact:true}).waitFor();
+      await link.locator('.delete-relation-btn').click();
+      assert.deepEqual((await exportDiagram()).relations, before.relations);
+      await toggle.click();
       const replacement = structuredClone(diagram); replacement.classes[0].name = 'Reemplazada';
       await page.locator('input[type=file][accept="application/json"]').setInputFiles({ name: 'replacement.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(replacement)) });
       await page.waitForFunction(() => !document.querySelector('.validation-notice'));
       assert.equal(await page.locator('.paper-host [class*="validation-highlight-"]').count(), 0, 'stale notices must not highlight a new diagram');
+    }
+    if (role !== 'vista') {
+      await page.reload();
+      await toggle.click();
+      await page.locator('.validation-notice').filter({hasText:'Clase aislada'}).click();
+      const deleting = role === 'editor';
+      await page.getByRole('button',{name:deleting?'Aceptar y eliminar la clase':'Aceptar y crear la relación'}).click();
+      await page.waitForFunction(() => !document.querySelector('.validation-notice'));
+      await page.getByRole('button',{name:'Cerrar panel de avisos'}).click();
+      const changed = await exportDiagram();
+      assert.equal(changed.classes.some(c=>c.displayId===3),!deleting);
+      assert.equal(changed.relations.some(r=>r.id==='accepted-link'),!deleting);
     }
     results.push({ role, result: 'PASS', notices: notices.length, states: 6, writes: writes.length, pageErrors: errors.length });
     await context.close();

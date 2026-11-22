@@ -1,3 +1,4 @@
+import {applyIsolation, isolationFindings} from '../src/validation/isolation.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { performance } from 'node:perf_hooks';
@@ -13,7 +14,7 @@ const node = (displayId: number, name = `Clase${displayId}`, attributes = [{ nam
 const relation = (id: string, fromDisplayId: number, toDisplayId: number, type = 'asociacion', originCard = '1', destCard = '*') => ({ id, fromDisplayId, toDisplayId, type, originCard, destCard, verb: '' });
 const tick = () => new Promise(resolve => setTimeout(resolve, 15));
 
-test('R07: reversed category/product multiplicities are a contextual recommendation in either drawing order', () => {
+test('R07: category/product multiplicities are reviewed in either drawing order', () => {
   const classes = [node(1, 'Categoría'), node(2, 'Producto')];
   for (const link of [relation('r', 1, 2, 'asociacion', '1..*', '1..1'), relation('r', 2, 1, 'asociacion', '1..1', '1..*')]) {
     const result = checkRules({ classes, relations: [link] });
@@ -21,9 +22,22 @@ test('R07: reversed category/product multiplicities are a contextual recommendat
     assert.equal(result[0]?.severity, 'recommendation');
     assert.deepEqual(result[0]?.affected, [{ kind: 'relation', id: 'r' }]);
   }
-  for (const products of ['1..*', '0..*']) {
+  for (const products of ['1..*', '0..*', '1..5']) {
     assert.deepEqual(checkRules({ classes, relations: [relation('r', 1, 2, 'asociacion', '1..1', products)] }), []);
   }
+});
+
+test('R07: one-to-one, optional and many-to-many category/product associations get one contextual recommendation', () => {
+  const classes = [node(1, 'Categoría'), node(2, 'Producto')];
+  for (const [category, product] of [['1', '1..1'], ['1..1', '1'], ['0..1', '1..*'], ['0..*', '1..*'], ['1', '0..1']] as const) {
+    const result = checkRules({ classes, relations: [relation('r', 1, 2, 'asociacion', category, product)] });
+    assert.deepEqual(result.map(item => [item.ruleCode, item.severity]), [['R07', 'recommendation']]);
+    assert.deepEqual(result[0]?.affected, [{ kind: 'relation', id: 'r' }]);
+  }
+  const oneToOne = checkRules({ classes, relations: [relation('r', 2, 1, 'asociacion', '1..1', '1')] });
+  assert.match(oneToOne[0]!.explanation, /1\.\.1 categorías por producto y 1\.\.1 productos por categoría/);
+  assert.deepEqual(checkRules({ classes, relations: [relation('r', 1, 2, 'asociacion', '3..1', '1')] }).map(item => item.ruleCode), ['R01']);
+  assert.deepEqual(checkRules({ classes: [node(1, 'Persona'), node(2, 'Pasaporte')], relations: [relation('r', 1, 2, 'asociacion', '1', '1')] }), []);
 });
 
 test('R01: multiplicities, defaults and large integers', () => {
@@ -154,9 +168,46 @@ test('semantic concurrency is bounded and excess work preserves deterministic fi
 
 test('storage failure is reported as partial without losing rule findings', async () => {
   const coordinator = new ValidationCoordinator({ readDiagram: async () => ({ classes: [node(1), node(2)], relations: [] }), readCached: async () => null,
-    save: async () => { throw new Error('database unavailable'); } });
+    save: async () => { throw new Error('database unavailable'); } }, async () => {}, async () => []);
+  await coordinator.current(1, 1);
+  await tick();
   const result = await coordinator.current(1, 1);
   assert.equal(result.status, 'partial'); assert.equal(result.notices.length, 2);
   assert.match(result.message, /guardar/);
   coordinator.dispose();
+});
+
+test('association class persists in the review key and normal forms produce conditional recommendations', () => {
+  const classes = [node(1, 'Producto', [{name:'categoriaNombre',type:'String'},{name:'tags',type:'String[]'}]),
+    node(2, 'Categoria', [{name:'nombre',type:'String'}])];
+  const link = { ...relation('r',1,2,'asociacion','*','2..4'), associationClass: {
+    name:'Clasificación', attributes:[{name:'nombreCategoria',type:'String'}] } };
+  const diagram = parseDiagram({classes, relations:[link]});
+  const codes = checkRules(diagram).map(f => f.ruleCode);
+  for (const code of ['1FN','2FN','3FN']) assert.ok(codes.includes(code));
+  assert.ok(!codes.includes('R04'));
+  assert.equal(diagramKey(diagram), currentDiagramKey(classes.map(c => ({...c,attributes:c.attributes.map(a=>a.name+': '+a.type)})),[link]));
+  const legacy = parseDiagram({classes,relations:[relation('legacy',1,2,'asociacion','*','2..4')]});
+  assert.equal(legacy.relations[0]?.associationClass?.name,'ProductoCategoria');
+  const clean = { ...link, associationClass:{ name:'Clasificación',attributes:[{name:'fecha',type:'Date'}] } };
+  assert.ok(!checkRules({classes,relations:[clean]}).some(f=>f.ruleCode==='2FN'));
+});
+
+test('G02 triggers a bounded AI review; options target real classes and protect existing relationships', () => {
+  const raw = {classes:[node(1,'Cliente'),node(2,'Pedido'),node(3,'Borrador')],relations:[],nextDisplayId:4};
+  const context = selectSemanticContext(raw);
+  assert.deepEqual(context.isolated,[1,2,3]);
+  const option = {kind:'connect',isolatedId:2,from:2,to:1,type:'asociacion',originCard:'*',destCard:'1',verb:'pertenece',reason:'Un pedido pertenece a un cliente.'};
+  const options = isolationFindings([option, {...option,to:999}, {...option,to:2}, {...option,originCard:'5..1'}, {kind:'delete',isolatedId:3,reason:'Borrador redundante.'}],context);
+  assert.deepEqual(options.map(o=>o.proposal?.kind),['connect','delete']);
+  const [keep] = isolationFindings([{kind:'keep',isolatedId:3,reason:'Falta contexto para establecer su función.'}],context);
+  assert.equal(keep?.ruleCode,'S05'); assert.equal(keep?.proposal,undefined);
+  const linked = applyIsolation(raw, options[0]!.proposal, 'link1');
+  assert.equal(parseDiagram(linked.updated).relations[0]?.toDisplayId,1);
+  assert.throws(()=>applyIsolation(linked.updated,options[0]!.proposal,'link2'));
+  const removed = applyIsolation(linked.updated,options[1]!.proposal,'unused');
+  assert.deepEqual(parseDiagram(removed.updated).classes.map(c=>c.displayId),[1,2]);
+  const self = {...raw,relations:[relation('self',3,3)]};
+  assert.ok(selectSemanticContext(self).isolated?.includes(3));
+  assert.throws(()=>applyIsolation(self,options[1]!.proposal,'unused'));
 });

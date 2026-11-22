@@ -9,20 +9,23 @@ interface NoticeListProps {
 
 export function NoticeList({ notices, selectedId, onSelect }: NoticeListProps) {
   return (
-    <ul className="validation-list" aria-label="Avisos de ejemplo">
+    <ul className="validation-list" aria-label="Avisos del diagrama">
       {notices.map(notice => (
         <li key={notice.id}>
           <button
             type="button"
-            className="validation-notice"
+            className={`validation-notice notice-${notice.severity}`}
             aria-pressed={selectedId === notice.id}
             onClick={() => onSelect(notice.id)}
           >
-            <span className={`validation-badge validation-badge-${notice.severity}`}>
-              {SEVERITY_LABELS[notice.severity]}
+            <span className="validation-notice-top">
+              <span className={`validation-badge validation-badge-${notice.severity}`}>
+                {SEVERITY_LABELS[notice.severity]}
+              </span>
+              <span className="validation-meta">{notice.ruleCode}</span>
             </span>
             <span className="validation-notice-title">{notice.title}</span>
-            <span className="validation-meta">{notice.ruleCode} · {ORIGIN_LABELS[notice.origin]}</span>
+            <span className="validation-meta">{ORIGIN_LABELS[notice.origin]}</span>
           </button>
         </li>
       ))}

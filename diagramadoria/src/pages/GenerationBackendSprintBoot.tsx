@@ -1,3 +1,5 @@
+import { hasMany } from '../utils/association';
+import { expandAssociations, nameRelationFields } from '../utils/generationAssociations';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { saveAs } from 'file-saver';
@@ -39,6 +41,7 @@ type DiagramModel = {
 
 // --- NUEVO: Forzar campo 'id' y normalizar nombres a minúsculas ---
 function normalizeAndForceId(diagram: DiagramModel): DiagramModel {
+  diagram = expandAssociations(diagram);
   const newClasses = diagram.classes.map(cls => {
     // Normalizar nombre de clase a minúsculas
     const normalizedName = cls.name.toLowerCase();
@@ -253,8 +256,8 @@ const getJPARelationType = (
   }
 
   // Para asociación, agregación y composición, determinamos cardinalidad
-  const isOriginMany = originCard === '*' || originCard?.includes('*');
-  const isDestMany = destCard === '*' || destCard?.includes('*');
+  const isOriginMany = hasMany(originCard);
+  const isDestMany = hasMany(destCard);
 
   let cascadeType: 'ALL' | 'PERSIST_MERGE' | 'NONE' = 'NONE';
   let orphanRemoval = false;
@@ -314,8 +317,10 @@ const getJPARelationType = (
 // Procesa todas las relaciones del diagrama
 const processRelations = (relations: UMLRelation[], classes: UMLClassNode[]): ProcessedRelation[] => {
   const processed: ProcessedRelation[] = [];
+  const usedFields = new Map(classes.map(c => [c.displayId, new Set(c.attributes.map(a => toFieldName(a.name)))]));
   
   relations.forEach(relation => {
+    const start = processed.length;
     const fromClass = classes.find(c => c.displayId === relation.fromDisplayId);
     const toClass = classes.find(c => c.displayId === relation.toDisplayId);
     
@@ -464,6 +469,7 @@ const processRelations = (relations: UMLRelation[], classes: UMLClassNode[]): Pr
         orphanRemoval
       });
     }
+    nameRelationFields(processed.slice(start), usedFields);
   });
   
   return processed;

@@ -1,3 +1,4 @@
+import { multiplicity, allowsMany } from './multiplicity.js';
 import { createHash } from 'node:crypto';
 import type { Diagram } from './types.js';
 
@@ -34,13 +35,29 @@ export function parseDiagram(input: unknown): Diagram {
       return { name: text(attribute.name), type: text(attribute.type) };
     }) };
   }).sort((a, b) => a.displayId - b.displayId);
+  const names = new Map(classes.map(c => [c.displayId, c.name]));
   const relations = input.relations.map((item: unknown) => {
     if (!isRecord(item)) throw new Error('Relación inválida.');
     const id = text(item.id);
     if (!id || relationIds.has(id)) throw new Error('Identificador de relación vacío o repetido.');
     relationIds.add(id);
+    let associationClass;
+    if (item.associationClass !== undefined) {
+      const box = item.associationClass;
+      if (item.type !== 'asociacion' || !isRecord(box) || !Array.isArray(box.attributes) || box.attributes.length > 100 || !text(box.name)) throw new Error('Clase de asociación inválida.');
+      associationClass = { name: text(box.name), attributes: box.attributes.map((attr: unknown) => {
+        if (!isRecord(attr)) throw new Error('Atributo de asociación inválido.');
+        return {name: text(attr.name), type: text(attr.type)};
+      }) };
+    }
+    if (!associationClass && item.type === 'asociacion' && [item.originCard, item.destCard].every(card => {
+      const range = multiplicity(text(card));
+      return range && allowsMany(range);
+    })) {
+      associationClass = { name: ((names.get(identifier(item.fromDisplayId)) ?? '') + (names.get(identifier(item.toDisplayId)) ?? '')).slice(0, 200) || 'Asociación', attributes: [] };
+    }
     return { id, fromDisplayId: identifier(item.fromDisplayId), toDisplayId: identifier(item.toDisplayId),
-      type: text(item.type), originCard: text(item.originCard), destCard: text(item.destCard), verb: text(item.verb) };
+      type: text(item.type), originCard: text(item.originCard), destCard: text(item.destCard), verb: text(item.verb), ...(associationClass ? { associationClass } : {}) };
   }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return { classes, relations };
 }

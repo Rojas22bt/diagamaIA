@@ -10,6 +10,7 @@ export interface LiveRelation {
   originCard?: string;
   destCard?: string;
   verb?: string;
+  associationClass?: import('../../utils/association').AssociationClass;
 }
 export interface LiveResult {
   projectId: string;
@@ -31,6 +32,7 @@ export function currentDiagramKey(classes: readonly LiveClass[], relations: read
     relations: [...relations].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(item => ({
       id: item.id, fromDisplayId: item.fromDisplayId, toDisplayId: item.toDisplayId, type: item.type.trim(),
       originCard: (item.originCard ?? '').trim(), destCard: (item.destCard ?? '').trim(), verb: (item.verb ?? '').trim(),
+      ...(item.associationClass ? { associationClass: { name:item.associationClass.name.trim(), attributes:item.associationClass.attributes.map(a => ({name:a.name.trim(),type:a.type.trim()})) } } : {}),
     })),
   });
 }
