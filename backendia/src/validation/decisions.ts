@@ -42,7 +42,13 @@ export async function saveDecision(prisma: PrismaClient, projectId: number, acto
     const latest = await tx.validationAction.findFirst({
       where: { noticeId, type: { in: [...decisionTypes] } }, orderBy: latestFirst, select: decisionSelect,
     });
-    if (latest?.type === type) return { decision: latest, changed: false };
+    if (latest?.type === type) {
+      await tx.validationNotice.update({
+        where: { id: noticeId },
+        data: { status: 'RESOLVED', resolvedAt: new Date() },
+      });
+      return { decision: latest, changed: true };
+    }
     if ((latest?.id ?? null) !== previousId) {
       throw new DecisionError(409, 'Otro colaborador cambió la decisión. Revisa el estado actual antes de volver a decidir.');
     }
@@ -64,6 +70,10 @@ export async function saveDecision(prisma: PrismaClient, projectId: number, acto
         idempotencyKey: hash(JSON.stringify([noticeId, previousId, type])),
         createdAt: new Date(Math.max(Date.now(), latest ? latest.createdAt.getTime() + 1 : 0)) },
       select: decisionSelect,
+    });
+    await tx.validationNotice.update({
+      where: { id: noticeId },
+      data: { status: 'RESOLVED', resolvedAt: new Date() },
     });
     return { decision, changed: true, change };
   });

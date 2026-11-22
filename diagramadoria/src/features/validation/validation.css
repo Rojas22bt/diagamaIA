@@ -236,15 +236,14 @@
   position: relative;
   width: 100%;
   display: grid;
-  gap: 5px;
+  gap: 10px;
   text-align: left;
-  padding: 11px 12px 11px 14px;
+  padding: 13px;
   background: #fff;
   border: 1px solid #e6ebf3;
   border-left: 3px solid #cbd5e1;
-  border-radius: 10px;
+  border-radius: 12px;
   color: #0f172a;
-  cursor: pointer;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
@@ -266,14 +265,14 @@
   border-left-color: #6366f1;
 }
 
-.validation-notice[aria-pressed="true"] {
+.validation-notice.is-selected {
   outline: 2px solid #6366f1;
   outline-offset: 1px;
   border-color: transparent;
   background: #f8faff;
 }
 
-.validation-notice-top {
+.validation-notice-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -281,9 +280,106 @@
 }
 
 .validation-notice-title {
-  font-size: 12.5px;
+  margin: 0 0 5px;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.42;
+}
+
+.validation-notice-recommendation {
+  margin: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.validation-notice-affected {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  color: #94a3b8;
+  font-size: 9.5px;
   font-weight: 700;
-  line-height: 1.45;
+}
+
+.validation-notice-affected b {
+  max-width: 150px;
+  overflow: hidden;
+  padding: 4px 7px;
+  border: 1px solid #dbe3f0;
+  border-radius: 99px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 9.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.validation-notice-rule {
+  padding: 3px 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.validation-notice-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid #eef2f7;
+}
+
+.validation-notice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.validation-notice-origin {
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.validation-details-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  background: #fff;
+  color: #4338ca;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+
+.validation-details-button:hover {
+  border-color: #818cf8;
+  background: #eef2ff;
+  transform: translateX(1px);
 }
 
 .validation-badge {
@@ -508,6 +604,43 @@
 
 .validation-highlight-recommendation {
   filter: drop-shadow(0 0 5px #3970d9) drop-shadow(0 0 2px #3970d9);
+}
+
+.validation-highlight-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.validation-highlight-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 9px;
+  background: #eef2ff;
+  color: #4338ca;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+
+.validation-highlight-button:hover {
+  border-color: #818cf8;
+  background: #e0e7ff;
+  transform: translateY(-1px);
+}
+
+.validation-highlight-feedback {
+  color: #047857;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .validation-panel button:focus-visible,
@@ -741,6 +874,52 @@
 
 .dia-dark .validation-detail-affected {
   background: #111827;
+}
+
+.dia-dark .validation-highlight-button {
+  border-color: #4f46e5;
+  background: #252d48;
+  color: #c7d2fe;
+}
+
+.dia-dark .validation-highlight-feedback {
+  color: #6ee7b7;
+}
+
+.dia-dark .validation-notice {
+  border-color: #334155;
+  background: #111827;
+}
+
+.dia-dark .validation-notice.is-selected {
+  border-color: transparent;
+  background: #252d48;
+}
+
+.dia-dark .validation-notice-title {
+  color: #f1f5f9;
+}
+
+.dia-dark .validation-notice-recommendation,
+.dia-dark .validation-notice-origin {
+  color: #94a3b8;
+}
+
+.dia-dark .validation-notice-rule,
+.dia-dark .validation-details-button {
+  border-color: #475569;
+  background: #1e293b;
+  color: #c7d2fe;
+}
+
+.dia-dark .validation-notice-footer {
+  border-top-color: #334155;
+}
+
+.dia-dark .validation-notice-affected b {
+  border-color: #475569;
+  background: #1e293b;
+  color: #cbd5e1;
 }
 
 @media (max-width: 640px) {

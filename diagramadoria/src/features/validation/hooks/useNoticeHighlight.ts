@@ -9,6 +9,7 @@ interface HighlightContext {
   bindings: ReadonlyMap<string, joint.dia.Cell> | undefined;
   graph: joint.dia.Graph | null;
   paper: joint.dia.Paper | null;
+  highlightRequest?: number;
 }
 
 function referenceKey(reference: ElementReference): string {
@@ -17,7 +18,7 @@ function referenceKey(reference: ElementReference): string {
     : `class:${reference.displayId}`;
 }
 
-export function useNoticeHighlight({ notice, bindings, graph, paper }: HighlightContext): string[] {
+export function useNoticeHighlight({ notice, bindings, graph, paper, highlightRequest = 0 }: HighlightContext): string[] {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -54,9 +55,9 @@ export function useNoticeHighlight({ notice, bindings, graph, paper }: Highlight
   }, [notice, bindings, graph, paper, revision]);
 
   useEffect(() => {
-    if (!notice) return;
+    if (!notice || highlightRequest === 0) return;
     return highlightViews(elements, notice.severity);
-  }, [notice, elements]);
+  }, [notice, elements, highlightRequest]);
 
   return missing;
 }

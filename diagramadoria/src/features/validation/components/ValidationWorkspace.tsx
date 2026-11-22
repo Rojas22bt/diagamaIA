@@ -41,6 +41,9 @@ export function ValidationWorkspace({
   const [showHistory, setShowHistory] = useState(false);
   const [historyRevision, setHistoryRevision] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [resolvedIds, setResolvedIds] = useState<Set<string>>(() => new Set());
+  const [highlightRequest, setHighlightRequest] = useState(0);
+  const [highlightNoticeId, setHighlightNoticeId] = useState<string | null>(null);
   const open = controlledOpen ?? internalOpen;
   const setOpen = (value: boolean) => {
     if (controlledOpen === undefined) setInternalOpen(value);
@@ -50,9 +53,12 @@ export function ValidationWorkspace({
   const key = useMemo(() => currentDiagramKey(classes, relations), [classes, relations]);
   const { result, error } = useLiveValidation(projectId, open && authorized, key);
   const scenario: PanelScenario = !authorized ? 'forbidden' : error?.status ?? result?.status ?? 'loading';
-  const notices = useMemo(() => authorized && !error && result ? sortNotices(result.notices) : [], [authorized, error, result]);
+  const notices = useMemo(() => authorized && !error && result
+    ? sortNotices(result.notices.filter(notice => notice.status === 'active' && !resolvedIds.has(notice.id)))
+    : [], [authorized, error, result, resolvedIds]);
   const primary = notices.filter(n => !n.proposal && n.ruleCode !== 'S05');
   const selected = notices.find(notice => notice.id === selectedId);
+  const highlightedNotice = notices.find(notice => notice.id === highlightNoticeId);
   const isolatedClass = selected?.ruleCode === 'G02' ? selected.affected.find(ref => ref.kind === 'class')?.displayId : undefined;
   const alternatives = isolatedClass === undefined ? [] : notices.filter(n => n.proposal?.isolatedId === isolatedClass || (n.ruleCode === 'S05' && n.affected.some(ref => ref.kind === 'class' && ref.displayId === isolatedClass)));
   const counts = useMemo(() => ({
@@ -75,7 +81,7 @@ export function ValidationWorkspace({
     }
     return map;
   }, [result, graph, classes, relations]);
-  const missingReferences = useNoticeHighlight({ notice: selected, bindings, graph, paper });
+  const missingReferences = useNoticeHighlight({ notice: selected ?? highlightedNotice, bindings, graph, paper, highlightRequest });
   const closePanel = () => { setOpen(false); setSelectedId(null); };
   useEffect(() => {
     onSummary?.({ total: notices.length, errors: counts.errors, warnings: counts.warnings });
@@ -122,8 +128,17 @@ export function ValidationWorkspace({
           <PanelStatus scenario={scenario === 'ready' && notices.length === 0 ? 'empty' : scenario} />
           {(error?.message || result?.message) && <p className="validation-hint" role="status">{error?.message ?? result?.message}</p>}
           <div className="validation-body">
-            <NoticeList notices={primary} selectedId={selectedId} onSelect={setSelectedId} />
-            {notices.length > 0 && !selected && <p className="validation-hint">Selecciona un aviso para ver el detalle y localizar sus elementos en el lienzo.</p>}
+            <NoticeList
+              notices={primary}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              classes={classes}
+              onHighlight={id => {
+                setHighlightNoticeId(id);
+                setHighlightRequest(value => value + 1);
+              }}
+            />
+            {notices.length > 0 && !selected && <p className="validation-hint">Usa "Ver detalles" en una recomendación para revisar toda la información y sus alternativas.</p>}
           </div>
           <footer className="validation-footer">Las alternativas de una clase aislada se aplican al diagrama cuando aceptas el cambio.</footer>
         </aside>
@@ -143,7 +158,7 @@ export function ValidationWorkspace({
               </button>
             </header>
             <div className="validation-modal-body">
-              <NoticeDetail notice={selected} missingReferences={missingReferences} />
+              <NoticeDetail notice={selected} missingReferences={missingReferences} classes={classes} />
 
               {onEditRelation && role !== 'vista' && selected.affected.filter(ref => ref.kind === 'relation').map(ref =>
                 relations.some(r => r.id === ref.id && r.type === 'asociacion') &&
@@ -162,7 +177,12 @@ export function ValidationWorkspace({
                       {option.proposal && <NoticeDecision projectId={projectId} noticeId={option.id}
                         canDecide={role === 'creador' || role === 'editor'}
                         acceptLabel={option.proposal.kind === 'delete' ? 'Aceptar y eliminar la clase' : 'Aceptar y crear la relación'}
-                        onSaved={update => { if (update) onDiagramChange?.(update); setHistoryRevision(n => n + 1); }} />}
+                        onSaved={update => {
+                          if (update) onDiagramChange?.(update);
+                          setResolvedIds(current => new Set(current).add(option.id));
+                          setSelectedId(null);
+                          setHistoryRevision(n => n + 1);
+                        }} />}
                     </article>
                   ))}
                   {!alternatives.length && <p>{result?.status === 'loading' ? 'La IA está revisando posibles cambios.'
@@ -173,7 +193,12 @@ export function ValidationWorkspace({
 
               {isolatedClass === undefined && result && ['ready', 'partial'].includes(result.status) && (
                 <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id}
-                  canDecide={role === 'creador' || role === 'editor'} onSaved={() => setHistoryRevision(value => value + 1)} />
+                  canDecide={role === 'creador' || role === 'editor'} onSaved={update => {
+                    if (update) onDiagramChange?.(update);
+                    setResolvedIds(current => new Set(current).add(selected.id));
+                    setSelectedId(null);
+                    setHistoryRevision(value => value + 1);
+                  }} />
               )}
             </div>
           </section>

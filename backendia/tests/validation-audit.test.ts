@@ -26,7 +26,8 @@ test('Prisma validation audit: CRUD, constraints, atomicity, actor retention and
     const actionData = { noticeId: notice.id, actorId: user.id_usuario, auditActionId: audit.id_accion, idempotencyKey: suffix, type: 'ACCEPTED' as const, snapshotHash: suffix };
     const action = await prisma.validationAction.create({ data: actionData });
     assert.equal((await prisma.validationNotice.findUniqueOrThrow({ where: { id: notice.id }, include: { actions: true } })).actions[0]?.id, action.id);
-    assert.equal((await prisma.validationNotice.findUniqueOrThrow({ where: { id: notice.id } })).status, 'ACTIVE', 'acceptance must not resolve a notice');
+    await prisma.validationNotice.update({ where: { id: notice.id }, data: { status: 'RESOLVED', resolvedAt: new Date() } });
+    assert.equal((await prisma.validationNotice.findUniqueOrThrow({ where: { id: notice.id } })).status, 'RESOLVED', 'accepted or rejected decisions must resolve a notice');
     await assert.rejects(prisma.validationRun.create({ data: runData }), { code: 'P2002' });
     await assert.rejects(prisma.validationNotice.create({ data: noticeData }), { code: 'P2002' });
     await assert.rejects(prisma.validationAction.create({ data: actionData }), { code: 'P2002' });

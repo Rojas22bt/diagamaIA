@@ -1,13 +1,25 @@
 import type { ValidationNotice } from '../types';
 import { ORIGIN_LABELS, SEVERITY_LABELS } from '../types';
 import { referenceLabel } from '../contracts';
+import type { LiveClass } from '../live';
 
 interface NoticeDetailProps {
   notice: ValidationNotice;
   missingReferences: string[];
+  classes?: readonly LiveClass[];
 }
 
-export function NoticeDetail({ notice, missingReferences }: NoticeDetailProps) {
+export function NoticeDetail({ notice, missingReferences, classes = [] }: NoticeDetailProps) {
+  const classNames = new Map(classes.map(item => [item.displayId, item.name]));
+  const describeReference = (reference: (typeof notice.affected)[number]) => {
+    if (reference.kind === 'attribute') {
+      return `${classNames.get(reference.displayId) || `Clase #${reference.displayId}`} · ${reference.name}`;
+    }
+    if (reference.kind === 'class') {
+      return classNames.get(reference.displayId) || `Clase #${reference.displayId}`;
+    }
+    return referenceLabel(reference);
+  };
   return (
     <section className="validation-detail" aria-label="Detalle del aviso">
       <div className="validation-detail-meta">
@@ -36,7 +48,7 @@ export function NoticeDetail({ notice, missingReferences }: NoticeDetailProps) {
         {notice.affected.length > 0 ? (
           <div className="validation-reference-list">
             {notice.affected.map((reference, index) =>
-              <span className="validation-reference" key={index}>{referenceLabel(reference)}</span>)}
+              <span className="validation-reference" key={index}>{describeReference(reference)}</span>)}
           </div>
         ) : <p>No se identificaron elementos específicos.</p>}
       </section>

@@ -74,7 +74,7 @@ export const validation = new ValidationCoordinator({
         data: { status: 'RESOLVED', resolvedAt: new Date() },
       });
       if (currentIds.length) await tx.validationNotice.updateMany({
-        where: { runId: run.id, id: { in: currentIds }, status: 'RESOLVED' },
+        where: { runId: run.id, id: { in: currentIds }, status: 'RESOLVED', actions: { none: {} } },
         data: { status: 'ACTIVE', resolvedAt: null },
       });
       if (notices.length) await tx.validationNotice.createMany({ data: notices, skipDuplicates: true });
