@@ -11,6 +11,10 @@ export interface AssociationRelation {
   originCard?: string;
   destCard?: string;
   verb?: string;
+  originRole?: string;
+  destRole?: string;
+  originNavigable?: boolean;
+  destNavigable?: boolean;
   associationClass?: AssociationClass;
 }
 
@@ -26,5 +30,5 @@ export function hasMany(value = '') {
 
 export function withAssociationClass<T extends AssociationRelation>(relation: T, source: string, target: string): T {
   if (relation.associationClass || relation.type !== 'asociacion' || !hasMany(relation.originCard) || !hasMany(relation.destCard)) return relation;
-  return { ...relation, associationClass: { name: (source + target).slice(0, 200) || 'Asociación', attributes: [] } };
+  return { ...relation, associationClass: { name: (source.trim() + target.trim()).slice(0, 200) || 'AsociaciÃ³n', attributes: [] } };
 }

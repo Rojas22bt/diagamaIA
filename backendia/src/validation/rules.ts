@@ -1,4 +1,7 @@
+import { canonicalName, invertedSalesMultiplicities, salesEndpoints } from './sales-multiplicities.js';
+import { reviewMissingAssociations } from './missing-associations.js';
 import { reviewNormalization } from './normalization.js';
+import { reviewAttributeTypes } from './attribute-types.js';
 import { normalizeName } from './diagram.js';
 import type { Diagram, Finding, Reference } from './types.js';
 
@@ -10,7 +13,7 @@ const formatRange = ({ lower, upper }: Multiplicity) => `${lower}..${upper ?? '*
 
 export function checkRules(diagram: Diagram): Finding[] {
   const findings: Finding[] = [];
-  const classesById = new Map(diagram.classes.map(item => [item.displayId, normalizeName(item.name)]));
+  const classesById = new Map(diagram.classes.map(item => [item.displayId, canonicalName(item.name)]));
   const add = (ruleCode: string, title: string, explanation: string, recommendation: string, affected: Reference[], severity: Finding['severity'] = 'error') => {
     findings.push({ ruleCode, severity, origin: 'rules', title, explanation, recommendation, affected });
   };
@@ -52,6 +55,23 @@ export function checkRules(diagram: Diagram): Finding[] {
     if (relation.type === 'asociacion' && from && to) {
       const source = classesById.get(relation.fromDisplayId);
       const target = classesById.get(relation.toDisplayId);
+      const reversed = invertedSalesMultiplicities(source ?? '', target ?? '', relation.originCard, relation.destCard);
+      if (reversed) {
+        const customerIsSource = salesEndpoints(source ?? '', target ?? '') === 'origin';
+        const customers = customerIsSource ? from : to;
+        const notes = customerIsSource ? to : from;
+        findings.push({
+          ruleCode: 'R09', origin: 'rules', severity: 'warning',
+          title: 'Multiplicidades invertidas entre Cliente y NotaVenta',
+          explanation: 'La asociación indica ' + formatRange(customers) + ' clientes por nota y ' + formatRange(notes) + ' notas por cliente.',
+          recommendation: 'Si cada nota corresponde a un cliente y un cliente puede tener varias notas, coloca '
+            + (customerIsSource ? reversed.originCard : reversed.destCard) + ' junto a Cliente y '
+            + (customerIsSource ? reversed.destCard : reversed.originCard) + ' junto a NotaVenta.',
+          affected,
+          proposal: { kind:'relation-review', id:relation.id, currentType:relation.type, type:relation.type, ...reversed },
+        });
+        continue;
+      }
       const categoryIsSource = source === 'categoria' && target === 'producto';
       const categoryIsTarget = source === 'producto' && target === 'categoria';
       if (categoryIsSource || categoryIsTarget) {
@@ -75,5 +95,5 @@ export function checkRules(diagram: Diagram): Finding[] {
         'Considera una clase intermedia si necesitas describir datos de la relación. Una relación muchos a muchos puede ser intencional.', affected, 'recommendation');
     }
   }
-  return findings.concat(reviewNormalization(diagram));
+  return findings.concat(reviewNormalization(diagram), reviewAttributeTypes(diagram), reviewMissingAssociations(diagram));
 }

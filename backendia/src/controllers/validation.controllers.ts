@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { canReadProject, readValidationDecisions, recordValidationDecision, validation } from '../validation/service.js';
 import { DecisionError } from '../validation/decisions.js';
+import { reviewChoices, type ReviewChoice } from '../validation/review-options.js';
 import { isRecord } from '../validation/diagram.js';
 
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9]{1,80}$/i.test(value);
@@ -31,12 +32,13 @@ export async function postValidationDecision(req: Request, res: Response): Promi
   const body: unknown = req.body;
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || !validId(noticeId) || !isRecord(body) ||
       (body.type !== 'ACCEPTED' && body.type !== 'REJECTED') ||
-      (body.previousId !== null && !validId(body.previousId))) {
+      (body.previousId !== null && !validId(body.previousId)) ||
+      (body.choice !== undefined && !reviewChoices.some(choice => choice === body.choice))) {
     res.status(400).json({ error: 'Decisión inválida.' });
     return;
   }
   try {
-    res.json(await recordValidationDecision(projectId, userId, noticeId, body.type, body.previousId));
+    res.json(await recordValidationDecision(projectId, userId, noticeId, body.type, body.previousId, body.choice as ReviewChoice | undefined));
   } catch (error) {
     if (!(error instanceof DecisionError)) throw error;
     res.status(error.status).json({ error: error.message });

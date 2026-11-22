@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type * as joint from 'jointjs';
 import { Link2, ShieldAlert, X } from 'lucide-react';
-import type { PanelScenario } from '../types';
+import type { PanelScenario, ReviewChoice, ValidationNotice } from '../types';
 import type { LiveClass, LiveRelation } from '../live';
 import { currentDiagramKey } from '../live';
 import { sortNotices } from '../contracts';
@@ -13,10 +13,20 @@ import { PanelStatus } from './PanelStatus';
 import { DecisionHistory, NoticeDecision } from './ValidationDecisions';
 import '../validation.css';
 
+function componentScope(notice: ValidationNotice): number | undefined {
+  const proposal = notice.proposal;
+  if (proposal?.kind === 'bridge') return proposal.componentId;
+  if (proposal?.kind === 'connect' || proposal?.kind === 'delete') return proposal.isolatedId;
+  if (!['G02','G03','S05'].includes(notice.ruleCode)) return undefined;
+  const affected = notice.affected.filter(ref => ref.kind === 'class');
+  return affected.length ? Math.min(...affected.map(ref => ref.displayId)) : undefined;
+}
+
 interface ClassBinding extends LiveClass { element?: joint.dia.Element }
 export interface ValidationSummary { total: number; errors: number; warnings: number }
 interface ValidationWorkspaceProps {
   projectId: string;
+  savedRevision?: number;
   role: string;
   onDiagramChange?: (update: unknown) => void;
   onEditRelation?: (id: string) => void;
@@ -34,7 +44,7 @@ interface ValidationWorkspaceProps {
 }
 
 export function ValidationWorkspace({
-  projectId, role, classes, relations, graph, paper, onEditRelation, onDiagramChange,
+  projectId, savedRevision, role, classes, relations, graph, paper, onEditRelation, onDiagramChange,
   open: controlledOpen, onOpenChange, showToggle = true, onSummary
 }: ValidationWorkspaceProps) {
   const [internalOpen, setInternalOpen] = useState(false);
@@ -51,16 +61,49 @@ export function ValidationWorkspace({
   };
   const authorized = ['creador', 'editor', 'vista'].includes(role);
   const key = useMemo(() => currentDiagramKey(classes, relations), [classes, relations]);
-  const { result, error } = useLiveValidation(projectId, open && authorized, key);
+  const { result, error } = useLiveValidation(projectId, open && authorized, key, savedRevision);
   const scenario: PanelScenario = !authorized ? 'forbidden' : error?.status ?? result?.status ?? 'loading';
   const notices = useMemo(() => authorized && !error && result
     ? sortNotices(result.notices.filter(notice => notice.status === 'active' && !resolvedIds.has(notice.id)))
     : [], [authorized, error, result, resolvedIds]);
-  const primary = notices.filter(n => !n.proposal && n.ruleCode !== 'S05');
+  const primary = notices.filter(n => !['S04','S05'].includes(n.ruleCode));
   const selected = notices.find(notice => notice.id === selectedId);
   const highlightedNotice = notices.find(notice => notice.id === highlightNoticeId);
-  const isolatedClass = selected?.ruleCode === 'G02' ? selected.affected.find(ref => ref.kind === 'class')?.displayId : undefined;
-  const alternatives = isolatedClass === undefined ? [] : notices.filter(n => n.proposal?.isolatedId === isolatedClass || (n.ruleCode === 'S05' && n.affected.some(ref => ref.kind === 'class' && ref.displayId === isolatedClass)));
+  const disconnectScope = selected && ['G02','G03'].includes(selected.ruleCode) ? componentScope(selected) : undefined;
+  const isolatedClass = selected?.ruleCode === 'G02' ? disconnectScope : undefined;
+  const members = new Set(selected?.affected.filter(ref => ref.kind === 'class').map(ref => ref.displayId));
+  const alternatives = disconnectScope === undefined ? [] : notices.filter(n => {
+    const link = n.proposal;
+    if (link?.kind === 'create-association') return members.has(link.from) || members.has(link.to);
+    if (!['S04','S05'].includes(n.ruleCode)) return false;
+    if (componentScope(n) === disconnectScope) return true;
+    return (link?.kind === 'connect' || link?.kind === 'bridge') && (members.has(link.from) || members.has(link.to));
+  });
+  const proposal = selected?.proposal;
+  const association = proposal?.kind === 'create-association' ? proposal : undefined;
+  const review = proposal?.kind === 'attribute-review' || proposal?.kind === 'relation-review' ? proposal : undefined;
+  const choices: { choice: ReviewChoice; label: string }[] = [];
+  if (review?.kind === 'attribute-review') {
+    if (review.suggestedType) choices.push({ choice: 'change-type', label: 'Cambiar tipo a ' + review.suggestedType });
+    choices.push({ choice: 'remove-attribute', label: 'Eliminar atributo' });
+  }
+  if (review?.kind === 'relation-review') choices.push({ choice: 'edit-relation', label: 'Aplicar cambio de relación' });
+  if (review) choices.push({ choice: 'keep', label: 'Conservar todo' });
+  const relation = review?.kind === 'relation-review' ? relations.find(r => r.id === review.id) : undefined;
+  const className = (id: number) => classes.find(c => c.displayId === id)?.name ?? ('Clase #' + id);
+  const canDeleteIsolated = isolatedClass !== undefined &&
+    !relations.some(r => r.fromDisplayId === isolatedClass || r.toDisplayId === isolatedClass);
+  const canDecide = role === 'creador' || role === 'editor';
+  const reviewFinished = result?.status === 'ready' || result?.status === 'partial';
+  const closeDecidedNotice = (update?: unknown, decided = selected) => {
+    if (!decided) return;
+    if (update) onDiagramChange?.(update);
+    const scope = componentScope(decided);
+    const closed = scope === undefined ? [decided.id] : notices.filter(n => componentScope(n) === scope).map(n => n.id);
+    setResolvedIds(current => new Set([...current, ...closed]));
+    setSelectedId(null);
+    setHistoryRevision(value => value + 1);
+  };
   const counts = useMemo(() => ({
     errors: notices.filter(n => n.severity === 'error').length,
     warnings: notices.filter(n => n.severity === 'warning').length
@@ -140,7 +183,7 @@ export function ValidationWorkspace({
             />
             {notices.length > 0 && !selected && <p className="validation-hint">Usa "Ver detalles" en una recomendación para revisar toda la información y sus alternativas.</p>}
           </div>
-          <footer className="validation-footer">Las alternativas de una clase aislada se aplican al diagrama cuando aceptas el cambio.</footer>
+          <footer className="validation-footer">Las opciones de edición se aplican al modelo al aceptarlas.</footer>
         </aside>
       )}
       {selected && (
@@ -162,43 +205,73 @@ export function ValidationWorkspace({
 
               {onEditRelation && role !== 'vista' && selected.affected.filter(ref => ref.kind === 'relation').map(ref =>
                 relations.some(r => r.id === ref.id && r.type === 'asociacion') &&
-                <button key={ref.id} className="validation-link-btn" onClick={() => onEditRelation(ref.id)}>
+                <button key={ref.id} className="validation-link-btn" onClick={() => { setSelectedId(null); onEditRelation(ref.id); }}>
                   <Link2 size={15} /> Revisar asociación
                 </button>)}
 
-              {isolatedClass !== undefined && (
-                <section className="validation-alternatives" aria-label="Alternativas para la clase aislada">
-                  <h3>Alternativas para {classes.find(c => c.displayId === isolatedClass)?.name}</h3>
+              {disconnectScope !== undefined && (
+                <section className="validation-alternatives" aria-label={isolatedClass === undefined ? "Alternativas para el grupo desconectado" : "Alternativas para la clase aislada"}>
+                  <h3>{isolatedClass === undefined ? "Alternativas para conectar el grupo" : "Alternativas para " + className(isolatedClass)}</h3>
                   {alternatives.map(option => (
                     <article key={option.id}>
                       <h4>{option.title}</h4>
                       <p>{option.explanation}</p>
                       <p className="validation-alternative-recommendation">{option.recommendation}</p>
                       {option.proposal && <NoticeDecision projectId={projectId} noticeId={option.id}
-                        canDecide={role === 'creador' || role === 'editor'}
+                        canDecide={canDecide && reviewFinished}
                         acceptLabel={option.proposal.kind === 'delete' ? 'Aceptar y eliminar la clase' : 'Aceptar y crear la relación'}
-                        onSaved={update => {
-                          if (update) onDiagramChange?.(update);
-                          setResolvedIds(current => new Set(current).add(option.id));
-                          setSelectedId(null);
-                          setHistoryRevision(n => n + 1);
-                        }} />}
+                        onSaved={update => closeDecidedNotice(update, option)} />}
                     </article>
                   ))}
                   {!alternatives.length && <p>{result?.status === 'loading' ? 'La IA está revisando posibles cambios.'
-                    : result?.status === 'partial' ? 'La revisión semántica está incompleta. Puedes conservar la clase y revisarla manualmente.'
-                    : 'La IA no propuso un cambio con fundamento suficiente. Puedes conservar la clase aislada.'}</p>}
+                    : result?.status === 'partial' ? 'La revisión semántica está incompleta. Las decisiones manuales siguen disponibles.'
+                    : 'La IA no propuso un cambio con fundamento suficiente.'}</p>}
+                  {reviewFinished && (
+                    <>
+                      {canDecide && <p>Aceptar mantiene la separación. Rechazar cierra el aviso.
+                        {canDeleteIsolated && ' Eliminar quita la clase, sus atributos y sus métodos.'}</p>}
+                      <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id} canDecide={canDecide}
+                        choices={[
+                          { label: 'Aceptar recomendación' },
+                          { label: 'Rechazar recomendación', type: 'REJECTED' },
+                          ...(canDeleteIsolated ? [{ label: 'Eliminar clase', choice: 'delete-isolated-class' as const }] : []),
+                        ]}
+                        onSaved={closeDecidedNotice} />
+                    </>
+                  )}
                 </section>
               )}
 
-              {isolatedClass === undefined && result && ['ready', 'partial'].includes(result.status) && (
-                <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id}
-                  canDecide={role === 'creador' || role === 'editor'} onSaved={update => {
-                    if (update) onDiagramChange?.(update);
-                    setResolvedIds(current => new Set(current).add(selected.id));
-                    setSelectedId(null);
-                    setHistoryRevision(value => value + 1);
-                  }} />
+              {review?.kind === 'attribute-review' && (
+                <section className="validation-alternatives" aria-label="Opciones para el atributo">
+                  <h3>{className(review.displayId)}.{review.name}</h3>
+                  <p>Tipo actual <code>{review.currentType || 'sin tipo'}</code>
+                    {review.suggestedType && <> → <code>{review.suggestedType}</code></>}</p>
+                  <p>Eliminar quita este atributo de la clase. Conservar cierra el aviso y deja el modelo como está.</p>
+                </section>
+              )}
+              {review?.kind === 'relation-review' && relation && (
+                <section className="validation-alternatives" aria-label="Opciones para la relación">
+                  <h3>{className(relation.fromDisplayId)} → {className(relation.toDisplayId)}</h3>
+                  <p>Tipo de relación {review.currentType} → {review.type}</p>
+                  {review.type === 'asociacion' && <p>
+                    {className(relation.fromDisplayId)} <strong>[{review.originCard}]</strong>
+                    {' — '}<strong>[{review.destCard}]</strong> {className(relation.toDisplayId)}
+                  </p>}
+                </section>
+              )}
+              {association?.associationClass && (
+                <section className="validation-alternatives" aria-label="Clase de asociación propuesta">
+                  <h3>{association.associationClass.name}</h3>
+                  <p>Atributos editables al crear la asociación.</p>
+                  <ul>{association.associationClass.attributes.map(attribute =>
+                    <li key={attribute.name}><code>{attribute.name}: {attribute.type}</code></li>)}</ul>
+                </section>
+              )}
+              {disconnectScope === undefined && reviewFinished && (
+                <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id} choices={review ? choices : undefined}
+                  acceptLabel={association ? 'Aceptar y crear la asociación' : undefined}
+                  canDecide={canDecide} onSaved={closeDecidedNotice} />
               )}
             </div>
           </section>

@@ -9,7 +9,8 @@ test('OpenAI transport: strict schema, minimal context, one retry, refusal and a
   const context = selectSemanticContext({ classes: [{ displayId: 1, name: 'Cliente', attributes: [{ name: 'domicilio', type: 'String' }, { name: 'direccion_envio', type: 'String' }] }], relations: [] });
   try {
     context.classes.push({ displayId: 2, name: 'Producto', attributes: [] });
-    context.relations.push({ id: 'r1', fromDisplayId: 1, toDisplayId: 2, type: 'asociacion', originCard: '1..*', destCard: '1..1', verb: 'clasifica' });
+    context.relations.push({ id: 'r1', fromDisplayId: 1, toDisplayId: 2, type: 'asociacion', originCard: '1..*', destCard: '1..1', verb: 'clasifica',
+      originRole: 'cliente', destRole: 'producto', originNavigable: true, destNavigable: false });
     let calls = 0;
     globalThis.fetch = async (url, options) => {
       assert.equal(url, 'https://api.openai.com/v1/responses');
@@ -22,6 +23,10 @@ test('OpenAI transport: strict schema, minimal context, one retry, refusal and a
         { porCadaClaseId: 1, cuentaClaseId: 2, intervalo: { minimo: '1', maximo: '1' } },
         { porCadaClaseId: 2, cuentaClaseId: 1, intervalo: { minimo: '1', maximo: '*' } },
       ]);
+      assert.equal(JSON.parse(body.input).relations[0].originRole, 'cliente');
+      assert.equal(JSON.parse(body.input).relations[0].destRole, 'producto');
+      assert.equal(JSON.parse(body.input).relations[0].originNavigable, true);
+      assert.equal(JSON.parse(body.input).relations[0].destNavigable, false);
       calls++;
       if (calls === 1) return new Response('', { status: 429 });
       return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify({ suggestions: [] }) }] }] });

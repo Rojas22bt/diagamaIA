@@ -5,7 +5,7 @@ import socketService from '../../../services/socketService';
 import { parseLiveResult } from '../live';
 import type { LiveResult } from '../live';
 
-export function useLiveValidation(projectId: string, enabled: boolean, diagramKey: string) {
+export function useLiveValidation(projectId: string, enabled: boolean, diagramKey: string, savedRevision = 0) {
   const [result, setResult] = useState<LiveResult | null>(null);
   const [error, setError] = useState<{ status: 'forbidden' | 'failed'; message: string } | null>(null);
   useEffect(() => {
@@ -59,7 +59,7 @@ export function useLiveValidation(projectId: string, enabled: boolean, diagramKe
       socketService.off('validation-result', receive);
       socketService.off('joined-project', onReconnect);
     };
-  }, [projectId, enabled, diagramKey]);
-  const current = enabled && result?.diagramKey === diagramKey ? result : null;
+  }, [projectId, enabled, diagramKey, savedRevision]);
+  const current = enabled && result?.projectId === projectId && result.diagramKey === diagramKey ? result : null;
   return { result: current, error: enabled ? error : null };
 }

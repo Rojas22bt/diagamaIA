@@ -71,7 +71,10 @@ export function layoutRelations(graph: joint.dia.Graph, relations: AssociationRe
         ? [{ x: from.x + from.width + 55 + index * 30, y: a.y }, { x: a.x, y: from.y - 55 - index * 30 }]
         : offset ? [{ x: (a.x+b.x)/2 - direction*(b.y-a.y)*offset/length, y: (a.y+b.y)/2 + direction*(b.x-a.x)*offset/length }] : [];
       link.vertices(vertices, { layoutOnly: true });
-      if (updateLabels) link.labels(relationLabels(rel, editable, offset < 0 ? -1 : 1));
+      if (updateLabels) {
+        link.attr({ line: umlRelationLine(rel.type) });
+        link.labels(relationLabels(rel, editable, offset < 0 ? -1 : 1));
+      }
     });
   }
 }

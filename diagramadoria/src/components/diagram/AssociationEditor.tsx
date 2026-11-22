@@ -19,7 +19,9 @@ export function AssociationEditor<T extends AssociationRelation>({ relation, sou
     <form onSubmit={event => {
       event.preventDefault();
       if (!valid) return;
-      save(draft.associationClass ? { ...draft, associationClass: { name: name.trim(), attributes: attributes.map(a => ({name:a.name.trim(), type:a.type.trim()})) } } : draft);
+      save(draft.associationClass
+        ? { ...draft, associationClass: { name: name.trim(), attributes: attributes.map(a => ({name:a.name.trim(), type:a.type.trim()})) } }
+        : { ...draft, verb: verb.trim() });
     }}>
       {isAssociationClass ? (
         <>

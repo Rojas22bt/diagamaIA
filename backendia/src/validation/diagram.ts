@@ -30,10 +30,19 @@ export function parseDiagram(input: unknown): Diagram {
     const displayId = identifier(item.displayId);
     if (classIds.has(displayId)) throw new Error('Hay identificadores de clase repetidos.');
     classIds.add(displayId);
-    return { displayId, name: text(item.name), attributes: item.attributes.map((attribute: unknown) => {
+    const methods = Array.isArray(item.methods) ? item.methods.slice(0, 100).map((method: unknown) => {
+      if (!isRecord(method)) throw new Error('Método inválido.');
+      return { name: text(method.name), returns: text(method.returns ?? method.returnType) };
+    }) : [];
+    const stereotype = typeof item.stereotype === 'string' ? text(item.stereotype, 100) : '';
+    const result = { displayId, name: text(item.name),
+      ...(stereotype ? { stereotype } : {}),
+      ...(typeof item.abstract === 'boolean' ? { abstract: item.abstract } : {}),
+      attributes: item.attributes.map((attribute: unknown) => {
       if (!isRecord(attribute)) throw new Error('Atributo inválido.');
       return { name: text(attribute.name), type: text(attribute.type) };
-    }) };
+    }), ...(methods.length > 0 ? { methods } : {}) };
+    return result;
   }).sort((a, b) => a.displayId - b.displayId);
   const names = new Map(classes.map(c => [c.displayId, c.name]));
   const relations = input.relations.map((item: unknown) => {
@@ -41,23 +50,31 @@ export function parseDiagram(input: unknown): Diagram {
     const id = text(item.id);
     if (!id || relationIds.has(id)) throw new Error('Identificador de relación vacío o repetido.');
     relationIds.add(id);
+    const type = text(item.type);
     let associationClass;
     if (item.associationClass !== undefined) {
       const box = item.associationClass;
-      if (item.type !== 'asociacion' || !isRecord(box) || !Array.isArray(box.attributes) || box.attributes.length > 100 || !text(box.name)) throw new Error('Clase de asociación inválida.');
+      if (type !== 'asociacion' || !isRecord(box) || !Array.isArray(box.attributes) || box.attributes.length > 100 || !text(box.name)) throw new Error('Clase de asociación inválida.');
       associationClass = { name: text(box.name), attributes: box.attributes.map((attr: unknown) => {
         if (!isRecord(attr)) throw new Error('Atributo de asociación inválido.');
         return {name: text(attr.name), type: text(attr.type)};
       }) };
     }
-    if (!associationClass && item.type === 'asociacion' && [item.originCard, item.destCard].every(card => {
+    if (!associationClass && type === 'asociacion' && [item.originCard, item.destCard].every(card => {
       const range = multiplicity(text(card));
       return range && allowsMany(range);
     })) {
       associationClass = { name: ((names.get(identifier(item.fromDisplayId)) ?? '') + (names.get(identifier(item.toDisplayId)) ?? '')).slice(0, 200) || 'Asociación', attributes: [] };
     }
+    const optionalText = (key: string) => typeof item[key] === 'string' ? text(item[key], 200) : undefined;
+    const optionalBoolean = (key: string) => typeof item[key] === 'boolean' ? item[key] as boolean : undefined;
     return { id, fromDisplayId: identifier(item.fromDisplayId), toDisplayId: identifier(item.toDisplayId),
-      type: text(item.type), originCard: text(item.originCard), destCard: text(item.destCard), verb: text(item.verb), ...(associationClass ? { associationClass } : {}) };
+      type, originCard: text(item.originCard), destCard: text(item.destCard), verb: text(item.verb),
+      ...(associationClass ? { associationClass } : {}),
+      ...(optionalText('originRole') ? { originRole: optionalText('originRole') } : {}),
+      ...(optionalText('destRole') ? { destRole: optionalText('destRole') } : {}),
+      ...(optionalBoolean('originNavigable') !== undefined ? { originNavigable: optionalBoolean('originNavigable') } : {}),
+      ...(optionalBoolean('destNavigable') !== undefined ? { destNavigable: optionalBoolean('destNavigable') } : {}) };
   }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return { classes, relations };
 }

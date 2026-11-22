@@ -19,6 +19,7 @@ import 'jointjs/dist/joint.css'
 import type { ActionSuggestion } from '../ai/openaiClient'
 import { applyActionToDiagram } from '../ai/openaiClient'
 import { ValidationWorkspace } from '../features/validation/components/ValidationWorkspace'
+import { parseMethodString } from '../features/validation/live'
 import { addActivity, setActiveProjectId, getActiveProjectId, getActivities } from '../utils/collaboration'
 import { projectApi } from '../api/projectApi';
 import { invitationApi } from '../api/invitationApi';
@@ -36,12 +37,14 @@ type ClassType = {
     displayId: number;
     attributes: string[];
     methods: string[];
+    stereotype?: string;
+    abstract?: boolean;
     element?: joint.shapes.standard.Rectangle;
 };
 
 // Modelo estructurado para guardar/cargar
 type UMLAttribute = { name: string; type: string };
-type UMLMethod = { name: string; returns: string };
+type UMLMethod = { name: string; returns: string; returnType?: string };
 type UMLClassNode = {
     id: string; // uid estable
     displayId: number;
@@ -50,6 +53,8 @@ type UMLClassNode = {
     size?: { width: number; height: number };
     attributes: UMLAttribute[];
     methods: UMLMethod[];
+    stereotype?: string;
+    abstract?: boolean;
 };
 type UMLRelationType = 'asociacion' | 'herencia' | 'agregacion' | 'composicion';
 type UMLRelation = {
@@ -60,6 +65,10 @@ type UMLRelation = {
     originCard?: string;
     destCard?: string;
     verb?: string;
+    originRole?: string;
+    destRole?: string;
+    originNavigable?: boolean;
+    destNavigable?: boolean;
     associationClass?: AssociationClass;
 };
 type DiagramModel = {
@@ -418,7 +427,9 @@ const ConnectedDiagramPage: React.FC = () => {
         title: string;
         attributesArr: { name: string; type: string }[];
         methodsArr: { name: string; returns: string }[];
-    }>({ visible: false, element: null, title: '', attributesArr: [], methodsArr: [] });
+        stereotype: string;
+        abstract: boolean;
+    }>({ visible: false, element: null, title: '', attributesArr: [], methodsArr: [], stereotype: '', abstract: false });
 
     // Relación por número de clase (más dinámico)
     const [originNum, setOriginNum] = useState<string>('');
@@ -433,6 +444,8 @@ const ConnectedDiagramPage: React.FC = () => {
 
     // --- Autosave y referencias reactivas (deben declararse después de nextNumber) ---
     const saveDebounceRef = useRef<number | null>(null);
+    const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+    const [savedRevision, setSavedRevision] = useState(0);
     const classesRef = useRef<ClassType[]>(classes);
     const [editingRelation, setEditingRelation] = useState<string | null>(null);
     const relationsRef = useRef<UMLRelation[]>(relations);
@@ -442,25 +455,6 @@ const ConnectedDiagramPage: React.FC = () => {
     useEffect(() => { classesRef.current = classes; }, [classes]);
     useEffect(() => { relationsRef.current = relations; }, [relations]);
     useEffect(() => { nextNumberRef.current = nextNumber; }, [nextNumber]);
-
-    // Auto-save when classes or relations change (but not when applying remote changes)
-    useEffect(() => {
-        console.log('useEffect autosave triggered. Classes:', classes.length, 'Relations:', relations.length, 'applyingRemote:', applyingRemoteRef.current, 'graph:', !!graph, 'paper:', !!paper);
-
-        // Don't auto-save if we're applying remote changes
-        if (applyingRemoteRef.current) {
-            console.log('Skipping autosave - applying remote changes');
-            return;
-        }
-
-        // Persist deletions down to an empty diagram, while respecting read-only access.
-        if (graph && paper && (roleRef.current === 'creador' || roleRef.current === 'editor')) {
-            console.log('State changed, scheduling autosave... Classes:', classes.length, 'Relations:', relations.length);
-            scheduleAutoSave();
-        } else {
-            console.log('Not scheduling autosave - conditions not met');
-        }
-    }, [classes, relations]);
 
     useEffect(() => {
         if (!graph) return;
@@ -520,12 +514,9 @@ const ConnectedDiagramPage: React.FC = () => {
                     const [n, ...rest] = line.split(':');
                     return { name: (n || '').trim(), type: (rest.join(':') || '').trim() };
                 }),
-                methods: c.methods.map(line => {
-                    const namePart = line.replace(/\(.*\)/, '').trim();
-                    const name = namePart.split(':')[0].trim();
-                    const returns = (line.includes(':') ? line.split(':').slice(1).join(':') : 'void').trim();
-                    return { name, returns };
-                })
+                methods: c.methods.map(parseMethodString),
+                ...(c.stereotype ? { stereotype: c.stereotype } : {}),
+                ...(c.abstract !== undefined ? { abstract: c.abstract } : {})
             };
         });
         return {
@@ -536,44 +527,39 @@ const ConnectedDiagramPage: React.FC = () => {
         };
     };
 
+    const persistProjectDiagram = (id: number, diagram: DiagramModel) => {
+        // Share the queue with the manual save so a slower request cannot overwrite a newer edit.
+        const save = saveQueue.current.then(() => projectApi.updateProjectDiagram(id, diagram));
+        saveQueue.current = save.catch(() => {});
+        return save;
+    };
+
+    const cancelAutoSave = () => {
+        if (saveDebounceRef.current === null) return;
+        window.clearTimeout(saveDebounceRef.current);
+        saveDebounceRef.current = null;
+    };
+
+    const flushAutoSave = (id: number) => {
+        if (saveDebounceRef.current === null) return;
+        cancelAutoSave();
+        const graphAtSave = graphRef.current;
+        void persistProjectDiagram(id, buildModelForAutosave()).then(() => {
+            if (graphAtSave && graphRef.current === graphAtSave) setSavedRevision(current => current + 1);
+        }).catch(error => {
+            console.error('Error guardando el diagrama:', error);
+            if (graphAtSave && graphRef.current === graphAtSave) {
+                notify('No se pudo guardar el cambio. Usa Guardar para volver a intentarlo.', 'error');
+            }
+        });
+    };
+
     const scheduleAutoSave = () => {
-        try {
-            if (roleRef.current !== 'creador' && roleRef.current !== 'editor') return;
-            // Only send updates if not applying remote changes
-            if (applyingRemoteRef.current) return;
-
-            if (saveDebounceRef.current) window.clearTimeout(saveDebounceRef.current);
-            const pidRaw = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
-            if (!pidRaw) return;
-
-            saveDebounceRef.current = window.setTimeout(() => {
-                // Double check we're not in the middle of applying remote changes
-                if (applyingRemoteRef.current) return;
-
-                const fullModel = buildModelForAutosave();
-                const payload: DiagramUpdate = {
-                    projectId: pidRaw,
-                    userId: Number(localStorage.getItem('userId') || 0),
-                    diagramData: fullModel,
-                    changeType: 'autosave',
-                    elementId: undefined,
-                    timestamp: new Date().toISOString()
-                };
-
-                console.log('Enviando autosave para proyecto:', pidRaw);
-                try {
-                    if (socketService.isConnected()) {
-                        socketService.sendDiagramUpdate(payload);
-                    } else {
-                        console.warn('Socket no conectado, no se puede enviar autosave');
-                    }
-                } catch (err) {
-                    console.error('Error enviando autosave:', err);
-                }
-            }, 900);
-        } catch (err) {
-            console.error('Error en scheduleAutoSave:', err);
-        }
+        if (!loadedFromServerRef.current || (roleRef.current !== 'creador' && roleRef.current !== 'editor')) return;
+        const id = Number(projectId);
+        if (!Number.isSafeInteger(id) || id <= 0) return;
+        cancelAutoSave();
+        saveDebounceRef.current = window.setTimeout(() => flushAutoSave(id), 900);
     };
 
     // Resaltar clases cuando se escribe el número de origen/destino
@@ -771,7 +757,9 @@ const ConnectedDiagramPage: React.FC = () => {
                     element,
                     title: nombreActual,
                     attributesArr: atributosActual,
-                    methodsArr: metodosActual
+                    methodsArr: metodosActual,
+                    stereotype: cls?.stereotype || '',
+                    abstract: cls?.abstract || false
                 });
             }
             if (isDelete) {
@@ -803,6 +791,7 @@ const ConnectedDiagramPage: React.FC = () => {
                     } catch { }
                 }
                 setEditModal(editModal => ({ ...editModal, visible: false }));
+                scheduleAutoSave();
                 // No emitir aquí para evitar duplicado; onRemove (element) ya emite delete_element
             }
         });
@@ -849,6 +838,7 @@ const ConnectedDiagramPage: React.FC = () => {
 
                             // Eliminar del estado de relaciones
                             setRelations(prev => prev.filter(r => r.id !== String(link.id)));
+                            scheduleAutoSave();
 
                             // Registrar actividad y broadcast
                             const pidNum = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
@@ -1121,7 +1111,11 @@ const ConnectedDiagramPage: React.FC = () => {
                             // actualizar estado
                             const newAttrsText = newAttrs.map(a => `${a.name}: ${a.type}`);
                             const newMethodsText = newMethods.map(m => `${m.name}(): ${m.returns}`);
-                            setClasses(prev => prev.map(c => c.displayId === displayId ? { ...c, name: newName, attributes: newAttrsText, methods: newMethodsText } : c));
+                            const stereotype = typeof incoming.stereotype === 'string' ? incoming.stereotype.trim() || undefined : cls.stereotype;
+                            const abstract = typeof incoming.abstract === 'boolean' ? incoming.abstract : cls.abstract;
+                            setClasses(prev => prev.map(c => c.displayId === displayId
+                                ? { ...c, name: newName, attributes: newAttrsText, methods: newMethodsText, stereotype, abstract }
+                                : c));
                         } catch (e) { console.error('Error applying edit_element:', e); }
                         finally {
                             try { pInst.unfreeze(); } catch { }
@@ -1344,7 +1338,11 @@ const ConnectedDiagramPage: React.FC = () => {
                             // actualizar estado
                             const newAttrsText = newAttrs.map(a => `${a.name}: ${a.type}`);
                             const newMethodsText = newMethods.map(m => `${m.name}(): ${m.returns}`);
-                            setClasses(prev => prev.map(c => c.displayId === displayId ? { ...c, name: newName, attributes: newAttrsText, methods: newMethodsText } : c));
+                            const stereotype = typeof incoming.stereotype === 'string' ? incoming.stereotype.trim() || undefined : cls.stereotype;
+                            const abstract = typeof incoming.abstract === 'boolean' ? incoming.abstract : cls.abstract;
+                            setClasses(prev => prev.map(c => c.displayId === displayId
+                                ? { ...c, name: newName, attributes: newAttrsText, methods: newMethodsText, stereotype, abstract }
+                                : c));
                         } catch (e) { console.error('Error applying edit_element:', e); }
                         finally {
                             try { pInst.unfreeze(); } catch { }
@@ -1445,10 +1443,9 @@ const ConnectedDiagramPage: React.FC = () => {
                     socketService.leaveProject(Number(projectId));
                 }
 
-                // Clear auto-save timeout
-                if (saveDebounceRef.current) {
-                    window.clearTimeout(saveDebounceRef.current);
-                }
+                if (moveDebounceRef.current !== null) window.clearTimeout(moveDebounceRef.current);
+                // Preserve a local edit if the user switches projects before the debounce expires.
+                if (projectId) flushAutoSave(Number(projectId));
             } catch (err) {
                 console.error('Error durante cleanup:', err);
             }
@@ -1567,12 +1564,6 @@ const ConnectedDiagramPage: React.FC = () => {
         const [n, ...rest] = line.split(':');
         return { name: (n || '').trim(), type: (rest.join(':') || '').trim() };
     };
-    const parseMethodString = (line: string): UMLMethod => {
-        const namePart = line.replace(/\(.*\)/, '').trim();
-        const name = namePart.split(':')[0].trim();
-        const returns = (line.includes(':') ? line.split(':').slice(1).join(':') : 'void').trim();
-        return { name, returns };
-    };
 
     const buildModelFromCurrent = (): DiagramModel => {
         // Deriva modelo desde el estado actual (classes + relations)
@@ -1591,7 +1582,9 @@ const ConnectedDiagramPage: React.FC = () => {
                 position: { x: c.x, y: c.y },
                 size,
                 attributes: c.attributes.map(parseAttrString),
-                methods: c.methods.map(parseMethodString)
+                methods: c.methods.map(parseMethodString),
+                ...(c.stereotype ? { stereotype: c.stereotype } : {}),
+                ...(c.abstract !== undefined ? { abstract: c.abstract } : {})
             };
         });
         return {
@@ -1769,7 +1762,9 @@ const ConnectedDiagramPage: React.FC = () => {
                 y: node.position.y,
                 displayId: node.displayId,
                 attributes: node.attributes.map(a => `${a.name}: ${a.type}`),
-                methods: node.methods.map(m => `${m.name}(): ${m.returns}`),
+                methods: (node.methods ?? []).map(m => `${m.name}(): ${m.returns ?? m.returnType ?? ''}`),
+                stereotype: (node as any).stereotype,
+                abstract: (node as any).abstract,
                 element: rect
             });
         }
@@ -1826,7 +1821,7 @@ const ConnectedDiagramPage: React.FC = () => {
         const rect = new joint.shapes.standard.Rectangle();
         rect.position(node.position.x, node.position.y);
         rect.resize(width, height);
-        rect.attr(buildClassAttrs(node.name, node.displayId, [...node.attributes.map(a => `${a.name}: ${a.type}`), ...node.methods.map(m => `${m.name}(): ${m.returns}`)], width));
+        rect.attr(buildClassAttrs(node.name, node.displayId, [...node.attributes.map(a => `${a.name}: ${a.type}`), ...(node.methods ?? []).map(m => `${m.name}(): ${m.returns ?? m.returnType ?? ''}`)], width));
         rect.markup = buildClassMarkup(width, includeButtons);
         rect.addTo(g);
         clampElementInside(rect);
@@ -1837,7 +1832,9 @@ const ConnectedDiagramPage: React.FC = () => {
             y: node.position.y,
             displayId: node.displayId,
             attributes: node.attributes.map(a => `${a.name}: ${a.type}`),
-            methods: node.methods.map(m => `${m.name}(): ${m.returns}`),
+            methods: (node.methods ?? []).map(m => `${m.name}(): ${m.returns ?? m.returnType ?? ''}`),
+            stereotype: (node as any).stereotype,
+            abstract: (node as any).abstract,
             element: rect
         };
     };
@@ -1956,6 +1953,7 @@ const ConnectedDiagramPage: React.FC = () => {
                             if (fromCls && toCls) {
                                 // actualiza estado local sin re-render total
                                 setRelations(prev => prev.filter(r => r.id !== String(cell.id)));
+                                scheduleAutoSave();
                                 const payload: DiagramUpdate = {
                                     projectId: pid,
                                     userId: Number(localStorage.getItem('userId') || 0),
@@ -1983,6 +1981,7 @@ const ConnectedDiagramPage: React.FC = () => {
                         if (displayId != null) {
                             setClasses(prev => prev.filter(c => c.displayId !== displayId));
                             setRelations(prev => prev.filter(r => r.fromDisplayId !== displayId && r.toDisplayId !== displayId));
+                            scheduleAutoSave();
                             const payload: DiagramUpdate = { projectId: pid, userId: Number(localStorage.getItem('userId') || 0), diagramData: { displayId }, changeType: 'delete_element', elementId: displayId, timestamp: new Date().toISOString() };
                             try { socketService.sendDiagramUpdate(payload); } catch { }
                         }
@@ -2146,7 +2145,11 @@ const ConnectedDiagramPage: React.FC = () => {
         const relationPayload: UMLRelation = {
             id: crypto.randomUUID(), fromDisplayId: origen.displayId, toDisplayId: destino.displayId,
             type: relationType as UMLRelationType,
-            ...(relationType === 'asociacion' ? { originCard, destCard, verb: relationVerb.trim() } : {})
+            ...(relationType === 'asociacion' ? {
+                originCard,
+                destCard,
+                verb: relationVerb.trim()
+            } : {})
         };
         creatingLinkRef.current = true;
         try { addRelationLink(relationPayload, graph); }
@@ -2246,8 +2249,11 @@ const ConnectedDiagramPage: React.FC = () => {
         const diagramaObj = buildModelFromCurrent();
         try {
             if (projectId) {
-                // actualizar diagrama del proyecto existente
-                await projectApi.updateProjectDiagram(Number(projectId), diagramaObj);
+                cancelAutoSave();
+                const graphAtSave = graphRef.current;
+                await persistProjectDiagram(Number(projectId), diagramaObj);
+                if (graphRef.current !== graphAtSave) return;
+                setSavedRevision(current => current + 1);
                 notify('Diagrama guardado en el proyecto.', 'success');
             } else {
                 // fallback: crear proyecto nuevo
@@ -2275,10 +2281,12 @@ const ConnectedDiagramPage: React.FC = () => {
 
     // Cargar diagrama del backend cuando haya graph y projectId (también capturamos creatorId)
     useEffect(() => {
+        let active = true;
         const load = async () => {
-            if (!graph || !projectId || loadedFromServerRef.current) return;
+            if (!graph || !paper || !projectId || loadedFromServerRef.current) return;
             try {
                 const proj = await projectApi.getProjectById(Number(projectId));
+                if (!active) return;
                 // OJO: el backend devuelve rol del usuario actual y colaboradores embebidos
                 const roleLower = (proj?.rol || '').toLowerCase();
                 setMyRole(roleLower as any);
@@ -2377,6 +2385,7 @@ const ConnectedDiagramPage: React.FC = () => {
                 }
                 loadedFromServerRef.current = true;
             } catch (err: any) {
+                if (!active) return;
                 console.error('Error cargando proyecto:', err);
                 const status = err?.response?.status;
                 if (status === 403) {
@@ -2388,7 +2397,8 @@ const ConnectedDiagramPage: React.FC = () => {
                 }
             }
         };
-        load();
+        void load();
+        return () => { active = false; };
     }, [graph, projectId, paper]);
 
     // Cargar colaboradores del servidor
@@ -2665,6 +2675,7 @@ const ConnectedDiagramPage: React.FC = () => {
                     target={classes.find(c => c.displayId === editableAssociation.toDisplayId)?.name || ''}
                     close={() => setEditingRelation(null)} save={updated => {
                         setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        scheduleAutoSave();
                         socketService.sendDiagramUpdate({ projectId: Number(projectId), userId: Number(localStorage.getItem('userId')),
                             changeType: 'edit_relation', diagramData: { relation: updated }, timestamp: new Date().toISOString() });
                         setEditingRelation(null);
@@ -2675,6 +2686,7 @@ const ConnectedDiagramPage: React.FC = () => {
                     onEditRelation={setEditingRelation}
                     key={projectId}
                     projectId={projectId ?? ''}
+                    savedRevision={savedRevision}
                     role={myRole}
                     classes={classes}
                     relations={relations}
@@ -3004,23 +3016,27 @@ const ConnectedDiagramPage: React.FC = () => {
                                 ...c,
                                 name: editModal.title,
                                 attributes: attrsText,
-                                methods: methodsText
+                                methods: methodsText,
+                                stereotype: editModal.stereotype.trim() || undefined,
+                                abstract: editModal.abstract
                             } : c));
 
                             setEditModal({ ...editModal, visible: false });
+                            scheduleAutoSave();
                             try {
                                 const pid = projectId ? Number(projectId) : getActiveProjectId();
                                 const cls = classes.find(c => c.element === editModal.element);
                                 const displayId = cls?.displayId;
                                 if (pid && displayId != null) {
-                                    const attrs: UMLAttribute[] = editModal.attributesArr.map(a => ({ name: a.name.trim(), type: (a.type || 'Any').trim() }));
-                                    const methods: UMLMethod[] = editModal.methodsArr.map(m => ({ name: m.name.trim(), returns: (m.returns || 'void').trim() }));
+                                    const attrs: UMLAttribute[] = attrsText.map(parseAttrString);
+                                    const methods: UMLMethod[] = methodsText.map(parseMethodString);
                                     let size: { width: number; height: number } | undefined;
                                     try { const s = editModal.element.size ? editModal.element.size() : undefined; if (s) size = { width: s.width, height: s.height }; } catch { }
                                     const payload: DiagramUpdate = {
                                         projectId: Number(pid),
                                         userId: Number(localStorage.getItem('userId') || 0),
-                                        diagramData: { displayId, name: editModal.title, attributes: attrs, methods, size },
+                                        diagramData: { displayId, name: editModal.title, attributes: attrs, methods, size,
+                                            stereotype: editModal.stereotype.trim(), abstract: editModal.abstract },
                                         changeType: 'edit_element',
                                         elementId: displayId,
                                         timestamp: new Date().toISOString()
@@ -3033,6 +3049,16 @@ const ConnectedDiagramPage: React.FC = () => {
                                 <span>Nombre de la clase</span>
                                 <input type="text" value={editModal.title} onChange={e => setEditModal({ ...editModal, title: e.target.value })} placeholder="NombreDeLaClase" />
                             </label>
+                            <div className="dsb-grid-2">
+                                <label className="modal-field">
+                                    <span>Estereotipo</span>
+                                    <input type="text" value={editModal.stereotype} onChange={e => setEditModal({ ...editModal, stereotype: e.target.value })} placeholder="Ej. entidad, interfaz" />
+                                </label>
+                                <label className="modal-field modal-checkbox-field">
+                                    <input type="checkbox" checked={editModal.abstract} onChange={e => setEditModal({ ...editModal, abstract: e.target.checked })} />
+                                    <span>Clase abstracta</span>
+                                </label>
+                            </div>
 
                             <div className="modal-section">
                                 <div className="modal-section-head">

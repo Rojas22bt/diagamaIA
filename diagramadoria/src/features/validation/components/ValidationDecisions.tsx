@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReviewChoice } from '../types';
 import axios from 'axios';
 import axiosInstance from '../../../api/axiosInstance';
 import socketService from '../../../services/socketService';
@@ -10,12 +11,25 @@ interface Decision {
   createdAt: string;
   snapshotHash: string;
   update?: unknown;
+  auditAction?: { accion: string } | null;
   actor: { nombre: string | null } | null;
   notice: { title: string; ruleCode: string };
 }
 interface DecisionPage { entries: Decision[]; hasMore: boolean }
 
 const label: Record<DecisionType, string> = { ACCEPTED: 'Aceptada', REJECTED: 'Rechazada' };
+
+const reviewLabels: Record<string,string> = {
+  'uml_change-type': 'Tipo de atributo cambiado',
+  'uml_remove-attribute': 'Atributo eliminado',
+  'uml_edit-relation': 'Relación editada',
+  'uml_delete-isolated-class': 'Clase eliminada',
+  'uml_keep': 'Modelo conservado',
+};
+
+function decisionLabel(decision: Decision) {
+  return reviewLabels[decision.auditAction?.accion ?? ''] ?? label[decision.type];
+}
 
 function errorText(error: unknown, fallback: string) {
   const message = axios.isAxiosError<{ error?: string }>(error) ? error.response?.data?.error : undefined;
@@ -58,21 +72,22 @@ function useDecisions(projectId: string, page: number, noticeId?: string) {
   return { data, error, refresh, setData };
 }
 
-export function NoticeDecision({ projectId, noticeId, canDecide, onSaved, acceptLabel }: {
+export function NoticeDecision({ projectId, noticeId, canDecide, onSaved, acceptLabel, choices }: {
   projectId: string; noticeId: string; canDecide: boolean; onSaved: (update?: unknown) => void; acceptLabel?: string;
+  choices?: readonly { choice?: ReviewChoice; type?: DecisionType; label: string }[];
 }) {
   const { data, error, refresh, setData } = useDecisions(projectId, 0, noticeId);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const latest = data?.entries[0];
 
-  async function submit(type: DecisionType) {
+  async function submit(type: DecisionType, choice?: ReviewChoice) {
     if (!data || busy || !canDecide) return;
     setBusy(true);
     setFeedback('');
     try {
       const { data: decision } = await axiosInstance.post<Decision>(
-        `/projects/${projectId}/validation/notices/${noticeId}/decisions`, { type, previousId: latest?.id ?? null },
+        `/projects/${projectId}/validation/notices/${noticeId}/decisions`, { type, previousId: latest?.id ?? null, choice },
       );
       setData({ entries: [decision], hasMore: false });
       setFeedback('Decisión registrada.');
@@ -87,11 +102,16 @@ export function NoticeDecision({ projectId, noticeId, canDecide, onSaved, accept
 
   return <section className="validation-decisions" aria-label="Decisión sobre la recomendación">
     <h3>Decisión del equipo</h3>
-    <p role="status">{error || (latest ? `${label[latest.type]} por ${latest.actor?.nombre || 'un colaborador'}` : data ? 'Pendiente de decisión.' : 'Consultando la decisión…')}</p>
+    <p role="status">{error || (latest ? `${decisionLabel(latest)} por ${latest.actor?.nombre || 'un colaborador'}` : data ? 'Pendiente de decisión.' : 'Consultando la decisión…')}</p>
     {error && <button type="button" onClick={refresh}>Volver a consultar</button>}
     {canDecide && <div className="validation-decision-buttons">
+      {choices ? choices.map(option => (
+        <button key={option.label} type="button" disabled={!data || busy || Boolean(latest)}
+          onClick={() => void submit(option.type ?? (option.choice === 'keep' ? 'REJECTED' : 'ACCEPTED'), option.choice)}>{option.label}</button>
+      )) : <>
       <button type="button" disabled={!data || busy || latest?.type === 'ACCEPTED'} onClick={() => void submit('ACCEPTED')}>{acceptLabel ?? 'Aceptar recomendación'}</button>
       <button type="button" disabled={!data || busy || latest?.type === 'REJECTED'} onClick={() => void submit('REJECTED')}>Rechazar recomendación</button>
+      </>}
     </div>}
     {feedback && <p role="status">{feedback}</p>}
   </section>;
@@ -107,7 +127,7 @@ export function DecisionHistory({ projectId }: { projectId: string }) {
       !data.entries.length ? <p>No hay decisiones en esta página.</p> :
       <ul>{data.entries.map(entry => <li key={entry.id}>
         <strong>{entry.notice.ruleCode} · {entry.notice.title}</strong>
-        <span>{label[entry.type]} por {entry.actor?.nombre || 'un colaborador'} · {new Date(entry.createdAt).toLocaleString('es-BO')}</span>
+        <span>{decisionLabel(entry)} por {entry.actor?.nombre || 'un colaborador'} · {new Date(entry.createdAt).toLocaleString('es-BO')}</span>
         <span title={entry.snapshotHash}>Versión {entry.snapshotHash.slice(0, 10)}</span>
       </li>)}</ul>}
     <div className="validation-decision-buttons">

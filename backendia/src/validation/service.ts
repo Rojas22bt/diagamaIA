@@ -1,8 +1,10 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import type { Server } from 'socket.io';
-import { ValidationCoordinator } from './coordinator.js';
+import { previousCatalogVersion, ValidationCoordinator } from './coordinator.js';
+import { isolationClassId } from './isolation.js';
 import type { Finding, Reference } from './types.js';
 import { decisionSelect, decisionTypes, latestFirst, saveDecision } from './decisions.js';
+import type { ReviewChoice } from './review-options.js';
 import type { DecisionType } from './decisions.js';
 
 const prisma = new PrismaClient();
@@ -22,8 +24,9 @@ export async function readValidationDecisions(projectId: number, page: number, n
   return { entries: entries.slice(0, 20), hasMore: entries.length > 20 };
 }
 
-export async function recordValidationDecision(projectId: number, actorId: number, noticeId: string, type: DecisionType, previousId: string | null) {
-  const result = await saveDecision(prisma, projectId, actorId, noticeId, type, previousId);
+export async function recordValidationDecision(projectId: number, actorId: number, noticeId: string, type: DecisionType, previousId: string | null, choice?: ReviewChoice) {
+  const result = await saveDecision(prisma, projectId, actorId, noticeId, type, previousId, choice);
+  if (result.changed) validation.resolveNotices(projectId, result.closedIds ?? [noticeId], result.isolatedId);
   if (result.changed) await publishToProject(projectId, 'validation-decisions-changed', String(projectId)).catch(error => {
     console.warn('No se pudo notificar una decisión UML.', error instanceof Error ? error.name : 'Error');
   });
@@ -53,6 +56,22 @@ export const validation = new ValidationCoordinator({
         recommendation: notice.recommendation, ...(notice.proposal ? {proposal:notice.proposal as unknown as NonNullable<Finding["proposal"]>} : {}), affected: notice.affected as unknown as Reference[], createdAt: notice.createdAt.toISOString(),
       })) };
   },
+  async readClosed(projectId, snapshotId, catalogVersion) {
+    const notices = await prisma.validationNotice.findMany({
+      where: {
+        status: 'RESOLVED', run: { projectId, snapshotHash:snapshotId, catalogVersion: { in: [catalogVersion, previousCatalogVersion()] } },
+        OR: [{ ruleCode: { in: ['G02','G03'] } }, { actions: { some: {} } }],
+      },
+      select: { id:true, ruleCode:true, affected:true, proposal:true },
+    });
+    return {
+      ids: notices.map(notice => notice.id),
+      isolated: notices.flatMap(notice => {
+        const id = isolationClassId(notice);
+        return id === undefined ? [] : [id];
+      }),
+    };
+  },
   async save(result, requestedById) {
     await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id_proyecto FROM "Proyecto" WHERE id_proyecto = ${Number(result.projectId)} FOR UPDATE`;
@@ -74,7 +93,7 @@ export const validation = new ValidationCoordinator({
         data: { status: 'RESOLVED', resolvedAt: new Date() },
       });
       if (currentIds.length) await tx.validationNotice.updateMany({
-        where: { runId: run.id, id: { in: currentIds }, status: 'RESOLVED', actions: { none: {} } },
+        where: { runId: run.id, id: { in: currentIds }, status: 'RESOLVED', ruleCode: { notIn: ['G02','G03'] }, actions: { none: {} } },
         data: { status: 'ACTIVE', resolvedAt: null },
       });
       if (notices.length) await tx.validationNotice.createMany({ data: notices, skipDuplicates: true });

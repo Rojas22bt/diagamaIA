@@ -1,7 +1,15 @@
 import { parseNotices } from './contracts';
 import type { ValidationNotice } from './types';
+import { withAssociationClass } from '../../utils/association';
 
-export interface LiveClass { displayId: number; name: string; attributes: readonly string[] }
+export interface LiveClass {
+  displayId: number;
+  name: string;
+  attributes: readonly string[];
+  methods?: readonly string[];
+  stereotype?: string;
+  abstract?: boolean;
+}
 export interface LiveRelation {
   id: string;
   fromDisplayId: number;
@@ -10,6 +18,10 @@ export interface LiveRelation {
   originCard?: string;
   destCard?: string;
   verb?: string;
+  originRole?: string;
+  destRole?: string;
+  originNavigable?: boolean;
+  destNavigable?: boolean;
   associationClass?: import('../../utils/association').AssociationClass;
 }
 export interface LiveResult {
@@ -21,19 +33,43 @@ export interface LiveResult {
   notices: ValidationNotice[];
 }
 
-/** Same projection as the backend: layout and methods do not trigger reviews. */
+export function parseMethodString(line: string) {
+  const [signature, ...type] = line.replace(/\([^)]*\)/, '').split(':');
+  return { name: signature.trim(), returns: type.length ? type.join(':').trim() : 'void' };
+}
+
+/** Match the backend's canonical JSON, including field order. Layout is excluded. */
 export function currentDiagramKey(classes: readonly LiveClass[], relations: readonly LiveRelation[]): string {
+  const names = new Map(classes.map(item => [item.displayId, item.name.trim()]));
   return JSON.stringify({
     classes: [...classes].sort((a, b) => a.displayId - b.displayId).map(item => ({ displayId: item.displayId,
-      name: item.name.trim(), attributes: item.attributes.map(line => {
+      name: item.name.trim(),
+      ...(item.stereotype?.trim() ? { stereotype: item.stereotype.trim() } : {}),
+      ...(item.abstract !== undefined ? { abstract: item.abstract } : {}),
+      attributes: item.attributes.map(line => {
         const [name, ...type] = line.split(':');
         return { name: name.trim(), type: type.join(':').trim() };
-      }) })),
-    relations: [...relations].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(item => ({
-      id: item.id, fromDisplayId: item.fromDisplayId, toDisplayId: item.toDisplayId, type: item.type.trim(),
-      originCard: (item.originCard ?? '').trim(), destCard: (item.destCard ?? '').trim(), verb: (item.verb ?? '').trim(),
-      ...(item.associationClass ? { associationClass: { name:item.associationClass.name.trim(), attributes:item.associationClass.attributes.map(a => ({name:a.name.trim(),type:a.type.trim()})) } } : {}),
-    })),
+      }),
+      ...(item.methods?.length ? { methods: item.methods.slice(0, 100).map(parseMethodString) } : {}) })),
+    relations: relations.map(item => {
+      const type = item.type.trim();
+      const originRole = item.originRole?.trim();
+      const destRole = item.destRole?.trim();
+      const { associationClass } = withAssociationClass({ ...item, type },
+        names.get(item.fromDisplayId) ?? '', names.get(item.toDisplayId) ?? '');
+      return {
+        id: item.id.trim(), fromDisplayId: item.fromDisplayId, toDisplayId: item.toDisplayId, type,
+        originCard: (item.originCard ?? '').trim(), destCard: (item.destCard ?? '').trim(), verb: (item.verb ?? '').trim(),
+        ...(associationClass ? { associationClass: {
+          name: associationClass.name.trim(),
+          attributes: associationClass.attributes.map(a => ({ name: a.name.trim(), type: a.type.trim() })),
+        } } : {}),
+        ...(originRole ? { originRole } : {}),
+        ...(destRole ? { destRole } : {}),
+        ...(item.originNavigable !== undefined ? { originNavigable: item.originNavigable } : {}),
+        ...(item.destNavigable !== undefined ? { destNavigable: item.destNavigable } : {}),
+      };
+    }).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   });
 }
 

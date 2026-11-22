@@ -7,8 +7,17 @@ export type ElementReference =
   | { kind: 'attribute'; displayId: number; name: string }
   | { kind: 'relation'; id: string };
 
+export type ReviewChoice = 'change-type' | 'remove-attribute' | 'edit-relation' | 'keep' | 'delete-isolated-class';
+
 export interface ValidationNotice {
-  proposal?: {kind: 'delete' | 'connect'; isolatedId: number};
+  proposal?:
+    | { kind: 'delete'; isolatedId: number }
+    | { kind: 'connect'; isolatedId: number; from: number; to: number }
+    | { kind: 'bridge'; componentId: number; from: number; to: number }
+    | { kind: 'create-association'; from: number; to: number; originCard: string; destCard: string; verb: string;
+        associationClass?: { name: string; attributes: { name: string; type: string }[] } }
+    | { kind: 'attribute-review'; displayId: number; name: string; currentType: string; suggestedType?: string }
+    | { kind: 'relation-review'; id: string; currentType: string; type: string; originCard: string; destCard: string };
   id: string;
   projectId: string;
   snapshotId: string;

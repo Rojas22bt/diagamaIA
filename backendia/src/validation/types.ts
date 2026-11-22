@@ -6,7 +6,10 @@ export type Reference =
 export interface DiagramClass {
   displayId: number;
   name: string;
+  stereotype?: string | undefined;
+  abstract?: boolean | undefined;
   attributes: { name: string; type: string }[];
+  methods?: { name: string; returns: string }[];
 }
 export interface DiagramRelation {
   id: string;
@@ -17,13 +20,18 @@ export interface DiagramRelation {
   originCard: string;
   destCard: string;
   verb: string;
+  originRole?: string | undefined;
+  destRole?: string | undefined;
+  originNavigable?: boolean | undefined;
+  destNavigable?: boolean | undefined;
 }
 export interface Diagram {
   classes: DiagramClass[];
   relations: DiagramRelation[];
 }
 export interface Finding {
-  proposal?: import('./isolation.js').IsolationProposal;
+  proposal?: import('./isolation.js').IsolationProposal | import('./review-options.js').ReviewProposal |
+    import('./missing-associations.js').AssociationProposal;
   ruleCode: string;
   severity: 'error' | 'warning' | 'recommendation';
   origin: 'rules' | 'graph' | 'semantic';
