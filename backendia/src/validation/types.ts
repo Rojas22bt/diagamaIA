@@ -31,7 +31,7 @@ export interface Diagram {
 }
 export interface Finding {
   proposal?: import('./isolation.js').IsolationProposal | import('./review-options.js').ReviewProposal |
-    import('./missing-associations.js').AssociationProposal;
+    import('./missing-associations.js').NewRelationProposal;
   ruleCode: string;
   severity: 'error' | 'warning' | 'recommendation';
   origin: 'rules' | 'graph' | 'semantic';

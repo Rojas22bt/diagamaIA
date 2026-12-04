@@ -248,6 +248,18 @@ Capturas disponibles: [creador](docs/sprint-01/evidence/panel-creador.png), [edi
 | Seguimiento técnico | Informes de pruebas y manifiesto SHA-256 de fuentes. |
 | Trazabilidad completa de tareas y tiempos | No se dispone de tablero histórico ni horas registradas. |
 
+### Tablero Kanban del Sprint 1
+
+El tablero resume el estado de las siete historias en la entrega técnica del 21 de octubre de 2026. Las siete cuentan con una entrega documentada y están pendientes de revisión funcional. El expediente todavía no registra una aceptación formal.
+
+![Tablero Kanban con las historias HU-01 a HU-07 pendientes de revisión funcional y cero historias aceptadas.](docs/sprint-01/kanban-sprint-01.png)
+
+### Gráfico de trabajo pendiente
+
+El burndown usa historias como unidad de medida. El plan parte de siete historias. En la entrega técnica, las siete ya tenían un resultado documentado y seguían pendientes de aceptación formal. La línea discontinua muestra un descenso ideal entre los dos hitos. El expediente carece de registros diarios para trazar el avance intermedio. Los 22 PHU del Kanban corresponden a la estimación inicial, anterior a la ampliación de HU-01.
+
+![Burndown por hitos con siete historias planificadas, cero pendientes de entrega técnica y siete sin aceptación formal registrada.](docs/sprint-01/burndown-sprint-01.png)
+
 ### Responsabilidades
 
 El usuario dirigió el alcance y autorizó su implementación; el asistente realizó desarrollo, documentación y verificaciones. No consta una designación formal de Product Owner, Scrum Master y Developers. No se asignan retrospectivamente cargos a personas ni se inventa un equipo Scrum formal.
@@ -296,7 +308,7 @@ El plan del proyecto exige criterios satisfechos, evidencia, integración, ausen
 
 - Siete historias abordadas; 22 PHU iniciales antes de confirmar la ampliación ORM.
 - Cuatro pruebas de contrato y dos pruebas integradas registradas como aprobadas, más escenarios UI por tres roles.
-- No hay evidencia suficiente para calcular velocidad, burndown, horas reales, productividad individual o porcentaje formal de aceptación.
+- El gráfico de trabajo pendiente se reconstruyó por hitos. Siguen sin registrarse la serie diaria de avance, la velocidad, las horas reales, la productividad individual y el porcentaje formal de aceptación.
 - El éxito de regresión Socket.IO no significa que ya esté implementada la sincronización de avisos del nuevo módulo.
 
 ## 12. Pendientes de revisión y continuidad

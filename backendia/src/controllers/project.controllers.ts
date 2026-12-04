@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { validation } from '../validation/service.js';
+import { MAX_PROJECT_DESCRIPTION_LENGTH } from '../validation/project-context.js';
 
 const prisma = new PrismaClient();
 
@@ -8,6 +9,7 @@ const prisma = new PrismaClient();
 interface ProyectoLite {
     id_proyecto: number;
     titulo: string;
+    descripcion: string | null;
     fecha_inicio: Date;
     diagrama_json: unknown | null;
     estado: string;
@@ -30,7 +32,7 @@ type ColaboradorDetalle = {
 // Crear un nuevo proyecto
 export const createProject = async (req: Request, res: Response) => {
     try {
-        const { name, titulo, description, diagrama_json, is_public } = req.body;
+        const { name, titulo, description, descripcion, diagrama_json } = req.body;
         const userId = (req as any).user.id; // Del middleware de autenticación
 
         // Usar 'name' o 'titulo' dependiendo de lo que venga del frontend
@@ -39,11 +41,20 @@ export const createProject = async (req: Request, res: Response) => {
         if (!projectTitle) {
             return res.status(400).json({ error: 'El título del proyecto es requerido' });
         }
+        const suppliedDescription = description ?? descripcion;
+        if (suppliedDescription != null && typeof suppliedDescription !== 'string') {
+            return res.status(400).json({ error: 'La descripción del tema debe ser texto.' });
+        }
+        const projectDescription = suppliedDescription?.trim() || null;
+        if (projectDescription && projectDescription.length > MAX_PROJECT_DESCRIPTION_LENGTH) {
+            return res.status(400).json({ error: `La descripción del tema admite hasta ${MAX_PROJECT_DESCRIPTION_LENGTH} caracteres.` });
+        }
 
         // Crear el proyecto
         const proyecto = await prisma.proyecto.create({
             data: {
                 titulo: projectTitle,
+                descripcion: projectDescription,
                 fecha_inicio: new Date(),
                 diagrama_json: diagrama_json || null,
                 estado: 'activo'
@@ -100,7 +111,7 @@ export const createProject = async (req: Request, res: Response) => {
             proyecto: {
                 id: proyecto.id_proyecto,
                 name: proyecto.titulo,
-                description: null,
+                description: proyecto.descripcion,
                 diagrama_json: proyecto.diagrama_json,
                 is_public: false,
                 created_at: proyecto.fecha_inicio.toISOString(),
@@ -135,7 +146,7 @@ export const getUserProjects = async (req: Request, res: Response) => {
         const proyectosFormateados = proyectos.map((detalle: DetalleProyectoWithRels) => ({
             id: detalle.Proyecto.id_proyecto,
             name: detalle.Proyecto.titulo,
-            description: null, // Puedes agregar este campo en el futuro
+            description: detalle.Proyecto.descripcion,
             diagrama_json: detalle.Proyecto.diagrama_json,
             is_public: false, // Puedes agregar este campo en el futuro
             created_at: detalle.Proyecto.fecha_inicio.toISOString(),
@@ -202,7 +213,7 @@ export const getProject = async (req: Request, res: Response) => {
             proyecto: {
                 id: acceso.Proyecto.id_proyecto,
                 name: acceso.Proyecto.titulo,
-                description: null,
+                description: acceso.Proyecto.descripcion,
                 diagrama_json: acceso.Proyecto.diagrama_json,
                 is_public: false,
                 created_at: acceso.Proyecto.fecha_inicio.toISOString(),
@@ -260,7 +271,7 @@ export const updateProjectDiagram = async (req: Request, res: Response) => {
             data: { diagrama_json }
         });
 
-        validation.schedule(parseInt(id), userId, diagrama_json);
+        validation.schedule(proyecto.id_proyecto, userId, { diagram: proyecto.diagrama_json, description: proyecto.descripcion });
 
         // Registrar acción
         await prisma.acciones_Proyecto.create({

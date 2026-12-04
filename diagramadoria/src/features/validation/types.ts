@@ -16,8 +16,9 @@ export interface ValidationNotice {
     | { kind: 'bridge'; componentId: number; from: number; to: number }
     | { kind: 'create-association'; from: number; to: number; originCard: string; destCard: string; verb: string;
         associationClass?: { name: string; attributes: { name: string; type: string }[] } }
+    | { kind: 'create-structural-relation'; from: number; to: number; type: 'herencia' | 'composicion' | 'agregacion' }
     | { kind: 'attribute-review'; displayId: number; name: string; currentType: string; suggestedType?: string }
-    | { kind: 'relation-review'; id: string; currentType: string; type: string; originCard: string; destCard: string };
+    | { kind: 'relation-review'; id: string; currentType: string; type: string; originCard: string; destCard: string; reverse?: true };
   id: string;
   projectId: string;
   snapshotId: string;

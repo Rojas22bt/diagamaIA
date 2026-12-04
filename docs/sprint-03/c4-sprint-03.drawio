@@ -1,0 +1,330 @@
+<mxfile host="app.diagrams.net" pages="3">
+  <diagram name="C1 · Contexto" id="sprint-3-c1">
+    <mxGraphModel dx="1419" dy="831" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1480" pageHeight="725" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:43px;color:#102b44;font-weight:bold;&quot;&gt;C1 · Contexto del sistema&lt;/span&gt;" vertex="1">
+          <mxGeometry height="58" width="522" x="55" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#36536b;&quot;&gt;Diagramador Inteligente · Sprint 3 · Decisiones e historial&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="570" x="58" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="divider" parent="1" style="shape=line;strokeColor=#dce5ed;" value="" vertex="1">
+          <mxGeometry height="1" width="1370" x="55" y="141" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-1" edge="1" parent="1" source="editor" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.500000;entryX=0.000000;entryY=0.275000;" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="466" y="302" />
+              <mxPoint x="466" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-2" edge="1" parent="1" source="lector" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.470968;entryX=0.000000;entryY=0.710000;" target="sistema">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="464" y="559" />
+              <mxPoint x="464" y="477" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-3" edge="1" parent="1" source="sistema" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.490000;entryX=0.000000;entryY=0.496970;" target="openai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="editor-icon" parent="1" style="ellipse;aspect=fixed;fillColor=#103e69;strokeColor=#103e69;" value="" vertex="1">
+          <mxGeometry height="50" width="50" x="199.5" y="179" as="geometry" />
+        </mxCell>
+        <mxCell id="editor" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#103e69;strokeColor=#103e69;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Creador o editor&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Persona]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Diseña el diagrama y decide sobre&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;las recomendaciones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="146" width="315" x="67" y="229" as="geometry" />
+        </mxCell>
+        <mxCell id="lector-icon" parent="1" style="ellipse;aspect=fixed;fillColor=#103e69;strokeColor=#103e69;" value="" vertex="1">
+          <mxGeometry height="50" width="50" x="199.5" y="436" as="geometry" />
+        </mxCell>
+        <mxCell id="lector" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#103e69;strokeColor=#103e69;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Usuario de solo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;lectura&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Persona]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Consulta avisos y el historial del&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;proyecto.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="155" width="315" x="67" y="486" as="geometry" />
+        </mxCell>
+        <mxCell id="sistema" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#145c91;strokeColor=#145c91;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Diagramador Inteligente&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Sistema de software]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Valida diagramas de clases UML y conserva&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;las decisiones del equipo.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="200" width="380" x="553" y="335" as="geometry" />
+        </mxCell>
+        <mxCell id="openai" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#edf0f2;strokeColor=#738492;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#102b44;font-weight:bold;&quot;&gt;Servicio de OpenAI&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#102b44;&quot;&gt;[Sistema externo]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Modelo gpt-5.4-mini&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Analiza el significado de clases y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;relaciones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="165" width="320" x="1112" y="351" as="geometry" />
+        </mxCell>
+        <mxCell id="label-1" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Edita y decide&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="105" x="420" y="271" as="geometry" />
+        </mxCell>
+        <mxCell id="label-2" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Consulta el historial&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="143" x="394" y="572" as="geometry" />
+        </mxCell>
+        <mxCell id="label-3" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Solicita análisis&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;semántico&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="110" x="969" y="382" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="C2 · Contenedores" id="sprint-3-c2">
+    <mxGraphModel dx="1597" dy="934" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1660" pageHeight="940" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:43px;color:#102b44;font-weight:bold;&quot;&gt;C2 · Contenedores&lt;/span&gt;" vertex="1">
+          <mxGeometry height="58" width="379" x="55" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#36536b;&quot;&gt;Diagramador Inteligente · Sprint 3 · Validación, decisiones y auditoría&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="689" x="58" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="divider" parent="1" style="shape=line;strokeColor=#dce5ed;" value="" vertex="1">
+          <mxGeometry height="1" width="1550" x="55" y="141" as="geometry" />
+        </mxCell>
+        <mxCell id="system" parent="1" style="rounded=1;arcSize=2;dashed=1;dashPattern=6 4;fillColor=#ffffff;strokeColor=#8d9fae;strokeWidth=1.6;" value="" vertex="1">
+          <mxGeometry height="553" width="1103" x="55" y="343" as="geometry" />
+        </mxCell>
+        <mxCell id="system-name" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#102b44;font-weight:bold;&quot;&gt;Diagramador Inteligente&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="272" x="75" y="837" as="geometry" />
+        </mxCell>
+        <mxCell id="system-tech" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;[Sistema de software]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="30" width="155" x="75" y="866" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-1" edge="1" parent="1" source="usuario" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=0.500000;exitY=1.000000;entryX=0.500000;entryY=0.000000;" target="frontend">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-2" edge="1" parent="1" source="frontend" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.321839;entryX=0.000000;entryY=0.321839;" target="api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-3" edge="1" parent="1" source="api" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=0.000000;exitY=0.752874;entryX=1.000000;entryY=0.752874;" target="frontend">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-4" edge="1" parent="1" source="api" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=0.502703;exitY=1.000000;entryX=0.502703;entryY=0.000000;" target="database">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-5" edge="1" parent="1" source="api" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.488506;entryX=0.000000;entryY=0.479290;" target="openai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="usuario-icon" parent="1" style="ellipse;aspect=fixed;fillColor=#103e69;strokeColor=#103e69;" value="" vertex="1">
+          <mxGeometry height="50" width="50" x="252" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="usuario" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#103e69;strokeColor=#103e69;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Usuario&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Persona]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Creador, editor o usuario de solo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;lectura.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="122" width="330" x="112" y="194" as="geometry" />
+        </mxCell>
+        <mxCell id="frontend" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#186d9f;strokeColor=#186d9f;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Frontend Web&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · React y TypeScript]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Edita diagramas, muestra avisos y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;permite decidir o consultar el historial&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;según el rol.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="174" width="330" x="112" y="454" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#186d9f;strokeColor=#186d9f;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Backend API&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · Node.js, Express y TypeScript]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Valida diagramas, registra decisiones y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;sincroniza a los colaboradores.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="174" width="370" x="677" y="454" as="geometry" />
+        </mxCell>
+        <mxCell id="database" parent="1" style="shape=cylinder3;boundedLbl=1;size=18;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#186d9f;strokeColor=#145981;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Base de Datos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · PostgreSQL]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Conserva diagramas, revisiones, avisos y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;decisiones auditadas.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="145" width="370" x="677" y="735" as="geometry" />
+        </mxCell>
+        <mxCell id="openai" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#edf0f2;strokeColor=#738492;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#102b44;font-weight:bold;&quot;&gt;Servicio de OpenAI&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#102b44;&quot;&gt;[Sistema externo · Responses API]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Modelo gpt-5.4-mini&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Analiza el significado de clases y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;relaciones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="169" width="355" x="1245" y="458" as="geometry" />
+        </mxCell>
+        <mxCell id="label-1" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Utiliza el editor&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[Navegador]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="113" x="220" y="370" as="geometry" />
+        </mxCell>
+        <mxCell id="label-2" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Guarda y consulta&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[HTTPS / REST]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="132" x="493" y="456" as="geometry" />
+        </mxCell>
+        <mxCell id="label-3" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Notifica avisos y cambios&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[Socket.IO]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="181" x="466" y="536" as="geometry" />
+        </mxCell>
+        <mxCell id="label-4" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Lee y escribe&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[Prisma / SQL]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="108" x="882" y="656" as="geometry" />
+        </mxCell>
+        <mxCell id="label-5" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Solicita una revisión&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[HTTPS / Responses API]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="180" x="1060" y="488" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="C3 · Componentes" id="sprint-3-c3">
+    <mxGraphModel dx="2044" dy="1196" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2080" pageHeight="1220" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:43px;color:#102b44;font-weight:bold;&quot;&gt;C3 · Componentes del Backend API&lt;/span&gt;" vertex="1">
+          <mxGeometry height="58" width="716" x="55" y="32" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#36536b;&quot;&gt;Diagramador Inteligente · Sprint 3 · Validación, decisiones e historial&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="680" x="58" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="divider" parent="1" style="shape=line;strokeColor=#dce5ed;" value="" vertex="1">
+          <mxGeometry height="1" width="1970" x="55" y="141" as="geometry" />
+        </mxCell>
+        <mxCell id="system" parent="1" style="rounded=1;arcSize=2;dashed=1;dashPattern=6 4;fillColor=#ffffff;strokeColor=#8d9fae;strokeWidth=1.6;" value="" vertex="1">
+          <mxGeometry height="971" width="1624" x="34" y="229" as="geometry" />
+        </mxCell>
+        <mxCell id="system-name" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#102b44;font-weight:bold;&quot;&gt;Diagramador Inteligente&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="272" x="54" y="1141" as="geometry" />
+        </mxCell>
+        <mxCell id="system-tech" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;[Sistema de software]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="30" width="155" x="54" y="1170" as="geometry" />
+        </mxCell>
+        <mxCell id="backend" parent="1" style="rounded=1;arcSize=2;dashed=1;dashPattern=6 4;fillColor=#f4f8fb;strokeColor=#8d9fae;strokeWidth=1.6;" value="" vertex="1">
+          <mxGeometry height="743" width="1169" x="463" y="263" as="geometry" />
+        </mxCell>
+        <mxCell id="backend-name" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:22px;color:#102b44;font-weight:bold;&quot;&gt;Backend API&lt;/span&gt;" vertex="1">
+          <mxGeometry height="37" width="145" x="483" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="backend-tech" parent="1" style="text;html=1;align=left;verticalAlign=middle;spacing=0;resizable=0;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;[Contenedor · Node.js con Express y TypeScript]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="30" width="329" x="483" y="304" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-1" edge="1" parent="1" source="frontend" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.228571;entryX=0.000000;entryY=0.496689;" target="socket">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="416" y="544" />
+              <mxPoint x="416" y="471" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-2" edge="1" parent="1" source="frontend" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.765714;entryX=0.000000;entryY=0.493056;" target="api">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="411" y="638" />
+              <mxPoint x="411" y="795" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-3" edge="1" parent="1" source="socket" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.390728;entryX=0.000000;entryY=0.246575;" target="coordinator">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="833" y="455" />
+              <mxPoint x="833" y="524" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-4" edge="1" parent="1" source="coordinator" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=0.000000;exitY=0.479452;entryX=1.000000;entryY=0.735099;" target="socket">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="802" y="558" />
+              <mxPoint x="802" y="507" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-5" edge="1" parent="1" source="api" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.208333;entryX=0.000000;entryY=0.773973;" target="coordinator">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="828" y="754" />
+              <mxPoint x="828" y="601" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-6" edge="1" parent="1" source="coordinator" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.205479;entryX=0.000000;entryY=0.503937;" target="rules">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1223" y="518" />
+              <mxPoint x="1223" y="408" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-7" edge="1" parent="1" source="coordinator" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.438356;entryX=0.000000;entryY=0.348148;" target="graph">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-8" edge="1" parent="1" source="coordinator" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.623288;entryX=0.000000;entryY=0.513333;" target="semantics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1246" y="579" />
+              <mxPoint x="1246" y="744" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-9" edge="1" parent="1" source="coordinator" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.849315;entryX=0.000000;entryY=0.286822;" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1229" y="612" />
+              <mxPoint x="1229" y="894" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrow-10" edge="1" parent="1" source="semantics" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.526667;entryX=0.000000;entryY=0.496774;" target="openai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-11" edge="1" parent="1" source="prisma" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526c83;exitPerimeter=0;entryPerimeter=0;exitX=0.490385;exitY=1.000000;entryX=0.544271;entryY=0.000000;" target="database">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-12" edge="1" parent="1" source="api" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#12776a;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.722222;entryX=0.000000;entryY=0.297297;" target="decisions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow-13" edge="1" parent="1" source="decisions" style="html=1;noEdgeStyle=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#12776a;exitPerimeter=0;entryPerimeter=0;exitX=1.000000;exitY=0.412162;entryX=0.000000;entryY=0.697674;" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1201" y="845" />
+              <mxPoint x="1201" y="947" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frontend" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#186d9f;strokeColor=#186d9f;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Frontend Web&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · React y TypeScript]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Presenta avisos y decisiones.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Consulta el historial.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="175" width="305" x="57" y="504" as="geometry" />
+        </mxCell>
+        <mxCell id="socket" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Colaboración en vivo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · Socket.IO]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Sincroniza diagramas y difunde&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;avisos y cambios de decisión.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="151" width="273" x="498" y="396" as="geometry" />
+        </mxCell>
+        <mxCell id="api" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;API de proyectos y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;avisos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · Express]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Guarda el diagrama y expone&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;rutas de avisos y decisiones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="144" width="273" x="498" y="724" as="geometry" />
+        </mxCell>
+        <mxCell id="coordinator" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Coordinador de&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;validación&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · TypeScript]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Combina los resultados y reutiliza&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;las revisiones vigentes.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="146" width="302" x="876" y="488" as="geometry" />
+        </mxCell>
+        <mxCell id="rules" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Reglas UML&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · TypeScript]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Comprueba multiplicidades,&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;duplicados y extremos de relaciones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="127" width="312" x="1284" y="344" as="geometry" />
+        </mxCell>
+        <mxCell id="graph" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Análisis del grafo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · DFS y BFS]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;DFS identifica ciclos. BFS localiza&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;clases aisladas y grupos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;desconectados.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="135" width="312" x="1284" y="505" as="geometry" />
+        </mxCell>
+        <mxCell id="semantics" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Análisis semántico&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · TypeScript y fetch]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Selecciona candidatos. Verifica el&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;JSON y las referencias de la&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;respuesta.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="150" width="312" x="1284" y="667" as="geometry" />
+        </mxCell>
+        <mxCell id="prisma" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e7f2fc;strokeColor=#6b9abb;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Persistencia de validación&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · Prisma Client]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Lee el diagrama y guarda revisiones,&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;avisos y decisiones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="129" width="312" x="1284" y="857" as="geometry" />
+        </mxCell>
+        <mxCell id="database" parent="1" style="shape=cylinder3;boundedLbl=1;size=18;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#186d9f;strokeColor=#145981;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#ffffff;font-weight:bold;&quot;&gt;Base de Datos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · PostgreSQL]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Proyecto, ValidationRun, ValidationNotice y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;ValidationAction.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="139" width="384" x="1228" y="1035" as="geometry" />
+        </mxCell>
+        <mxCell id="openai" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#edf0f2;strokeColor=#738492;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:27px;color:#102b44;font-weight:bold;&quot;&gt;Servicio de OpenAI&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#102b44;&quot;&gt;[Sistema externo · Responses API]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Modelo gpt-5.4-mini&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;Analiza el significado de clases y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#102b44;&quot;&gt;relaciones.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="155" width="302" x="1738" y="669" as="geometry" />
+        </mxCell>
+        <mxCell id="decisions" parent="1" style="rounded=1;arcSize=13;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;spacing=5;fillColor=#e1f3ed;strokeColor=#12776a;strokeWidth=1.6;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:23px;color:#102b44;font-weight:bold;&quot;&gt;Decisiones e historial&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#102b44;&quot;&gt;[Componente · TypeScript y Prisma]&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Comprueba permisos y vigencia.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;Registra decisiones y devuelve el&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#102b44;&quot;&gt;historial.&lt;/span&gt;" vertex="1">
+          <mxGeometry height="148" width="302" x="876" y="784" as="geometry" />
+        </mxCell>
+        <mxCell id="label-1" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Se conecta&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[Socket.IO]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="85" x="398" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="label-2" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Guarda y consulta&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[HTTPS / REST]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="132" x="344" y="694" as="geometry" />
+        </mxCell>
+        <mxCell id="label-3" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Revisa cambios&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="110" x="771" y="428" as="geometry" />
+        </mxCell>
+        <mxCell id="label-4" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Publica avisos&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="101" x="770" y="561" as="geometry" />
+        </mxCell>
+        <mxCell id="label-5" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Pide revisión&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="93" x="782" y="727" as="geometry" />
+        </mxCell>
+        <mxCell id="label-6" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Aplica reglas&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="93" x="1188" y="382" as="geometry" />
+        </mxCell>
+        <mxCell id="label-7" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Revisa el grafo&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="106" x="1177" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="label-8" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Si hay contexto&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="110" x="1175" y="712" as="geometry" />
+        </mxCell>
+        <mxCell id="label-9" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#36536b;&quot;&gt;Guarda avisos&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="101" x="1182" y="789" as="geometry" />
+        </mxCell>
+        <mxCell id="label-10" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Consulta el modelo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;[HTTPS]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="143" x="1598" y="694" as="geometry" />
+        </mxCell>
+        <mxCell id="label-11" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:16px;color:#36536b;&quot;&gt;Lee y escribe [SQL]&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="141" x="1452" y="998" as="geometry" />
+        </mxCell>
+        <mxCell id="label-12" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#12776a;&quot;&gt;Decide o&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#12776a;&quot;&gt;consulta&lt;/span&gt;" vertex="1">
+          <mxGeometry height="41" width="68" x="791" y="780" as="geometry" />
+        </mxCell>
+        <mxCell id="label-13" parent="1" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f4f8fb;strokeColor=none;fontFamily=Segoe UI;" value="&lt;span style=&quot;font-size:15px;color:#12776a;&quot;&gt;Guarda y consulta&lt;/span&gt;" vertex="1">
+          <mxGeometry height="22" width="128" x="1154" y="954" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

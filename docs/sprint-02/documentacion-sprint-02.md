@@ -4,6 +4,26 @@
 
 Integrar la revisión de diagramas de clases UML con el panel de avisos, para que los usuarios puedan identificar problemas de estructura y conexión, consultar sugerencias de OpenAI cuando sea necesario interpretar el significado del modelo y ver los mismos avisos que sus compañeros mientras trabajan en el proyecto.
 
+## Arquitectura C4 del Sprint 2
+
+El backend revisa el diagrama guardado con reglas UML, DFS para ciclos y BFS para clases aisladas y grupos desconectados. Cuando hay candidatos y contexto suficientes, consulta la API Responses de OpenAI y verifica las referencias devueltas. Si falla la consulta, los colaboradores conservan los avisos del análisis local.
+
+Los diagramas muestran el modelo indicado para esta documentación, `OPENAI_MODEL=gpt-5.4-mini`, dentro del servicio externo OpenAI. El informe de entrega conserva la configuración de referencia con la que se documentó la prueba original.
+
+[Abrir los tres niveles en diagrams.net](c4-sprint-02.drawio) · [Informe de entrega](informe-entrega.md)
+
+### C1 · Contexto
+
+![Usuarios, Diagramador Inteligente y el servicio externo de OpenAI.](c1-contexto.png)
+
+### C2 · Contenedores
+
+![Frontend Web, Backend API y PostgreSQL, con OpenAI fuera del sistema.](c2-contenedores.png)
+
+### C3 · Componentes del Backend API
+
+![Componentes de colaboración, API, coordinación, reglas, grafos, análisis semántico y persistencia.](c3-componentes.png)
+
 ## Historias de usuario
 
 ### HU-08

@@ -17,7 +17,7 @@ import ChatBotPanel from '../components/chat/ChatBotPanel'
 import ImportImageModal from '../components/IA-Imagen/imagenPage'
 import 'jointjs/dist/joint.css'
 import type { ActionSuggestion } from '../ai/openaiClient'
-import { applyActionToDiagram } from '../ai/openaiClient'
+import { applyActionsToDiagram } from '../ai/openaiClient'
 import { ValidationWorkspace } from '../features/validation/components/ValidationWorkspace'
 import { parseMethodString } from '../features/validation/live'
 import { addActivity, setActiveProjectId, getActiveProjectId, getActivities } from '../utils/collaboration'
@@ -1042,8 +1042,7 @@ const ConnectedDiagramPage: React.FC = () => {
                         return;
                     }
                     if (data.changeType === 'edit_relation' && incoming?.relation) {
-                        const updated = incoming.relation as UMLRelation;
-                        setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        applyRelationEdit(incoming.relation as UMLRelation, gInst);
                         return;
                     }
                     // Fast-path create_relation: add a single link if possible
@@ -1288,8 +1287,7 @@ const ConnectedDiagramPage: React.FC = () => {
                         return;
                     }
                     if (data.changeType === 'edit_relation' && incoming?.relation) {
-                        const updated = incoming.relation as UMLRelation;
-                        setRelations(prev => prev.map(r => r.id === updated.id ? updated : r));
+                        applyRelationEdit(incoming.relation as UMLRelation, gInst);
                         return;
                     }
                     // Fast-path create_relation: add a single link if possible
@@ -1839,6 +1837,17 @@ const ConnectedDiagramPage: React.FC = () => {
         };
     };
 
+    const applyRelationEdit = (updated: UMLRelation, g: joint.dia.Graph) => {
+        const link = g.getCell(updated.id);
+        const source = classesRef.current.find(c => c.displayId === updated.fromDisplayId)?.element;
+        const target = classesRef.current.find(c => c.displayId === updated.toDisplayId)?.element;
+        if (link?.isLink() && source && target) {
+            if (link.source().id !== source.id) link.source({ id: source.id }, { layoutOnly: true });
+            if (link.target().id !== target.id) link.target({ id: target.id }, { layoutOnly: true });
+        }
+        setRelations(prev => prev.map(relation => relation.id === updated.id ? updated : relation));
+    };
+
     // Helper: add a single relation to the graph/state
     const addRelationLink = (rel: UMLRelation, g: joint.dia.Graph) => {
         const origenEl = classesRef.current.find(c => c.displayId === rel.fromDisplayId)?.element;
@@ -2028,64 +2037,47 @@ const ConnectedDiagramPage: React.FC = () => {
         return () => window.removeEventListener('resize', onResize);
     }, [classes, scale]);
 
-    // Escuchar acciones de IA emitidas desde AudioIAPage
-    useEffect(() => {
-        function onAIAction(e: Event) {
-            const ce = e as CustomEvent<ActionSuggestion>;
-            const action = ce.detail;
-            if (!action) return;
-            // Proteger: solo creador/editor pueden ejecutar acciones IA que modifican el diagrama
-            if (!(myRole === 'creador' || myRole === 'editor')) return;
-            // Aplicar cualquier acción contra el modelo estructurado y re-renderizar completo
-            const gInst = graphRef.current;
-            const pInst = paperRef.current;
-            if (!gInst || !pInst) return;
-            try {
-                applyingRemoteRef.current = true;
-                try { pInst.freeze(); } catch { }
-
-                const current = buildModelFromCurrent();
-                const updated = applyActionToDiagram(action, current);
-
-                // Render con botones según rol
-                const showButtons = roleRef.current === 'creador' || roleRef.current === 'editor';
-                renderFromModel(updated, gInst, showButtons);
-
-                // Broadcast modelo completo para sincronizar a colaboradores
-                const pidNum = projectId ? Number(projectId) : Number(getActiveProjectId() || 0);
-                if (pidNum) {
-                    try { if (socketService.isConnected() && !socketService.isInProject(pidNum)) socketService.joinProject(pidNum); } catch { }
-                    const payload: DiagramUpdate = {
-                        projectId: pidNum,
-                        userId: Number(localStorage.getItem('userId') || 0),
-                        diagramData: updated,
-                        changeType: 'import',
-                        elementId: undefined,
-                        timestamp: new Date().toISOString()
-                    };
-                    try { socketService.sendDiagramUpdate(payload); } catch { }
-                    const selfId = Number(localStorage.getItem('userId') || 0);
-                    const selfName = getUserDisplay(selfId);
-                    addActivity(String(pidNum), { type: 'change', message: `${selfName} aplicó acción IA: ${action.type}`, byUserId: selfId, byName: selfName });
-                    setActivities(getActivities(String(pidNum)));
-                    scheduleAutoSave();
-                }
-            } catch (err) {
-                console.error('Error aplicando acción de IA:', err);
-            } finally {
-                setTimeout(() => {
-                    try {
-                        pInst.unfreeze();
-                        // force views update
-                        gInst.getElements().forEach(el => { const v = pInst.findViewByModel(el); v?.update(); });
-                    } catch { }
-                    applyingRemoteRef.current = false;
-                }, 80);
+    const applyVoiceActions = (actions: ActionSuggestion[]) => {
+        if (myRole !== 'creador' && myRole !== 'editor') return;
+        const gInst = graphRef.current;
+        const pInst = paperRef.current;
+        if (!gInst || !pInst) return;
+        try {
+            const { diagram, changes, errors } = applyActionsToDiagram(actions, buildModelFromCurrent());
+            if (changes.length === 0) {
+                notify('Las sugerencias seleccionadas no hicieron cambios en el diagrama.', 'info');
+                return;
             }
+
+            applyingRemoteRef.current = true;
+            try {
+                pInst.freeze();
+                renderFromModel(diagram, gInst, true);
+            } finally {
+                applyingRemoteRef.current = false;
+                pInst.unfreeze();
+            }
+
+            const projectNumber = Number(projectId);
+            if (projectNumber) {
+                scheduleAutoSave();
+                const userId = Number(localStorage.getItem('userId') || 0);
+                try {
+                    if (socketService.isConnected() && !socketService.isInProject(projectNumber)) socketService.joinProject(projectNumber);
+                    socketService.sendDiagramUpdate({ projectId: projectNumber, userId, diagramData: diagram,
+                        changeType: 'import', timestamp: new Date().toISOString() });
+                } catch { /* The autosave persists the diagram even without a socket. */ }
+                const userName = getUserDisplay(userId);
+                addActivity(String(projectNumber), { type: 'change', message: `${userName} aplicó cambios del asistente (${changes.length})`,
+                    byUserId: userId, byName: userName });
+                setActivities(getActivities(String(projectNumber)));
+            }
+            if (errors.length) notify('Algunas sugerencias no hicieron cambios. Revisa sus referencias en los resultados.', 'info');
+        } catch (error) {
+            console.error('Error aplicando sugerencias del asistente:', error);
+            notify('No se pudieron aplicar las sugerencias del asistente.', 'error');
         }
-        window.addEventListener('diagram-ai-action', onAIAction as EventListener);
-        return () => window.removeEventListener('diagram-ai-action', onAIAction as EventListener);
-    }, [graph, classes, nextNumber, relationType, originCard, destCard, relationVerb, myRole]);
+    };
 
     const nuevaClase = () => {
         if (!graph || !(myRole === 'creador' || myRole === 'editor')) return;
@@ -2259,7 +2251,6 @@ const ConnectedDiagramPage: React.FC = () => {
                 // fallback: crear proyecto nuevo
                 const response = await projectApi.createProject({
                     name: 'Nuevo Proyecto',
-                    description: 'Proyecto creado desde el lienzo',
                     diagrama_json: diagramaObj,
                     is_public: true,
                 });
@@ -2952,7 +2943,7 @@ const ConnectedDiagramPage: React.FC = () => {
                             <button type="button" className="side-dock-close" aria-label="Cerrar asistente de voz" onClick={() => setDock(null)}><X size={16} /></button>
                         </header>
                         <div className="side-dock-body">
-                            <AudioIAPage />
+                            <AudioIAPage onApply={applyVoiceActions} />
                         </div>
                     </section>
                 )}

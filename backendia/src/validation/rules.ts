@@ -2,6 +2,7 @@ import { canonicalName, invertedSalesMultiplicities, salesEndpoints } from './sa
 import { reviewMissingAssociations } from './missing-associations.js';
 import { reviewNormalization } from './normalization.js';
 import { reviewAttributeTypes } from './attribute-types.js';
+import { reviewInheritedAttributes } from './inherited-attributes.js';
 import { normalizeName } from './diagram.js';
 import type { Diagram, Finding, Reference } from './types.js';
 
@@ -95,5 +96,6 @@ export function checkRules(diagram: Diagram): Finding[] {
         'Considera una clase intermedia si necesitas describir datos de la relación. Una relación muchos a muchos puede ser intencional.', affected, 'recommendation');
     }
   }
-  return findings.concat(reviewNormalization(diagram), reviewAttributeTypes(diagram), reviewMissingAssociations(diagram));
+  return findings.concat(reviewNormalization(diagram), reviewAttributeTypes(diagram), reviewMissingAssociations(diagram),
+    reviewInheritedAttributes(diagram));
 }

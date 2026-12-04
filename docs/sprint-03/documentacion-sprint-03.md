@@ -4,6 +4,26 @@
 
 Permitir que los colaboradores registren y consulten sus decisiones sobre las recomendaciones UML. Comprobar que el módulo detecte los casos esperados, mantenga los avisos sincronizados y entregue sugerencias de OpenAI que ayuden a revisar el diagrama.
 
+## Arquitectura C4 del Sprint 3
+
+El backend conserva la revisión del Sprint 2 y añade el registro de decisiones y la consulta de historial. Creadores y editores pueden aceptar o rechazar recomendaciones de la revisión vigente. Los miembros del proyecto pueden consultar el historial. Prisma registra la decisión y su entrada de auditoría en la misma transacción. Socket.IO notifica a los colaboradores que deben actualizar la información.
+
+Los diagramas representan `OPENAI_MODEL=gpt-5.4-mini` dentro del servicio externo OpenAI. El C3 toma como alcance de este incremento el registro de decisiones y la consulta del historial, correspondientes a HU-14 y HU-15.
+
+[Abrir los tres niveles en diagrams.net](c4-sprint-03.drawio) · [Informe de entrega](informe-entrega.md)
+
+### C1 · Contexto
+
+![Creadores y editores que deciden sobre recomendaciones, usuarios lectores y el servicio externo de OpenAI.](c1-contexto.png)
+
+### C2 · Contenedores
+
+![Frontend Web, Backend API, almacenamiento de las decisiones auditadas en PostgreSQL y OpenAI como sistema externo.](c2-contenedores.png)
+
+### C3 · Componentes del Backend API
+
+![Componentes del motor de validación con el servicio de decisiones e historial y sus relaciones con la API y Prisma.](c3-componentes.png)
+
 ## Historias de usuario
 
 ### HU-14

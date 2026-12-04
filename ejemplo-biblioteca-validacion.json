@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "nextDisplayId": 8,
+  "classes": [
+    {
+      "id": "c-1",
+      "displayId": 1,
+      "name": "Persona",
+      "position": { "x": 70, "y": 80 },
+      "size": { "width": 248, "height": 116 },
+      "attributes": [
+        { "name": "id_persona", "type": "Int" },
+        { "name": "nombre", "type": "String" }
+      ],
+      "methods": []
+    },
+    {
+      "id": "c-2",
+      "displayId": 2,
+      "name": "Socio",
+      "position": { "x": 70, "y": 335 },
+      "size": { "width": 248, "height": 132 },
+      "attributes": [
+        { "name": "id_socio", "type": "Int" },
+        { "name": "nombre", "type": "String" },
+        { "name": "numeroCarnet", "type": "String" }
+      ],
+      "methods": []
+    },
+    {
+      "id": "c-3",
+      "displayId": 3,
+      "name": "Prestamo",
+      "position": { "x": 400, "y": 335 },
+      "size": { "width": 270, "height": 132 },
+      "attributes": [
+        { "name": "id_prestamo", "type": "Int" },
+        { "name": "fechaInicio", "type": "Date" }
+      ],
+      "methods": [
+        { "name": "eliminarConSusLineas", "returns": "void" }
+      ]
+    },
+    {
+      "id": "c-4",
+      "displayId": 4,
+      "name": "LineaPrestamo",
+      "position": { "x": 400, "y": 575 },
+      "size": { "width": 270, "height": 132 },
+      "attributes": [
+        { "name": "fechaDevolucion", "type": "Date" },
+        { "name": "numeroLinea", "type": "Int" }
+      ],
+      "methods": [
+        { "name": "registrarDevolucion", "returns": "void" }
+      ]
+    },
+    {
+      "id": "c-5",
+      "displayId": 5,
+      "name": "Libro",
+      "position": { "x": 795, "y": 575 },
+      "size": { "width": 255, "height": 135 },
+      "attributes": [
+        { "name": "id_libro", "type": "Int" },
+        { "name": "isbn", "type": "String" }
+      ],
+      "methods": [
+        { "name": "agregarAColeccion", "returns": "void" }
+      ]
+    },
+    {
+      "id": "c-6",
+      "displayId": 6,
+      "name": "Coleccion",
+      "position": { "x": 795, "y": 300 },
+      "size": { "width": 255, "height": 132 },
+      "attributes": [
+        { "name": "id_coleccion", "type": "Int" },
+        { "name": "nombre", "type": "String" }
+      ],
+      "methods": [
+        { "name": "quitarSinBorrarLibro", "returns": "void" }
+      ]
+    },
+    {
+      "id": "c-7",
+      "displayId": 7,
+      "name": "MaterialBibliografico",
+      "position": { "x": 485, "y": 70 },
+      "size": { "width": 278, "height": 116 },
+      "attributes": [
+        { "name": "titulo", "type": "String" },
+        { "name": "anioPublicacion", "type": "Int" }
+      ],
+      "methods": []
+    }
+  ],
+  "relations": [
+    { "id": "socio-persona", "fromDisplayId": 2, "toDisplayId": 1, "type": "herencia" },
+    {
+      "id": "socio-prestamo",
+      "fromDisplayId": 2,
+      "toDisplayId": 3,
+      "type": "asociacion",
+      "originCard": "1",
+      "destCard": "0..*",
+      "verb": "realiza"
+    },
+    { "id": "linea-prestamo", "fromDisplayId": 4, "toDisplayId": 3, "type": "agregacion" },
+    {
+      "id": "linea-libro",
+      "fromDisplayId": 4,
+      "toDisplayId": 5,
+      "type": "asociacion",
+      "originCard": "0..*",
+      "destCard": "1",
+      "verb": "registra"
+    },
+    { "id": "libro-coleccion", "fromDisplayId": 5, "toDisplayId": 6, "type": "composicion" },
+    { "id": "material-libro", "fromDisplayId": 7, "toDisplayId": 5, "type": "herencia" }
+  ]
+}

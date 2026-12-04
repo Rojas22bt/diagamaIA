@@ -26,9 +26,21 @@ export type DiagramModel = {
   classes: UMLClassNode[];
   relations: UMLRelation[];
 };
+
+function appendMissingMembers<T extends { name: string }>(members: T[], proposed: T[]): T[] {
+  const names = new Set(members.map(member => member.name.toLowerCase()));
+  const missing = proposed.filter(member => {
+    const name = member.name.toLowerCase();
+    if (names.has(name)) return false;
+    names.add(name);
+    return true;
+  });
+  return missing.length ? [...members, ...missing] : members;
+}
+
 // Aplica una acción sugerida al modelo de diagrama UML
 export function applyActionToDiagram(action: ActionSuggestion, diagram: DiagramModel): DiagramModel {
-  let updated = { ...diagram, classes: [...diagram.classes], relations: [...diagram.relations] };
+  const updated = { ...diagram, classes: diagram.classes.map(cls => ({ ...cls })), relations: [...diagram.relations] };
 
   const findClassByRef = (ref: { targetNumber?: number; targetName?: string } | undefined): UMLClassNode | undefined => {
     if (!ref) return undefined;
@@ -37,39 +49,34 @@ export function applyActionToDiagram(action: ActionSuggestion, diagram: DiagramM
     }
     if (ref.targetName) {
       const name = ref.targetName.toLowerCase();
-      return updated.classes.find(c => c.name.toLowerCase() === name);
+      const matches = updated.classes.filter(c => c.name.toLowerCase() === name);
+      return matches.length === 1 ? matches[0] : undefined;
     }
     return undefined;
   };
 
-  const resolveDisplayIdByName = (name?: string): number | undefined => {
-    if (!name) return undefined;
-    const cls = updated.classes.find(c => c.name.toLowerCase() === name.toLowerCase());
-    return cls?.displayId;
-  };
+  const resolveDisplayIdByName = (targetName?: string) => findClassByRef({ targetName })?.displayId;
 
   switch (action.type) {
     case 'create_class': {
-      // Evitar duplicados por nombre (case-insensitive)
-      const exists = updated.classes.some(c => c.name.toLowerCase() === action.name.toLowerCase());
-      if (!exists) {
-        const newId = 'c-' + (updated.nextDisplayId || updated.classes.length + 1);
-        updated.classes.push({
-          id: newId,
-          displayId: updated.nextDisplayId || updated.classes.length + 1,
-          name: action.name,
-          position: { x: 100, y: 100 + 60 * updated.classes.length },
-          attributes: (action.attributes || []).map(a => ({
-            name: a.name,
-            type: a.type
-          })),
-          methods: (action.methods || []).map(m => ({
-            name: m.name,
-            returns: m.returns
-          }))
-        });
-        updated.nextDisplayId = (updated.nextDisplayId || updated.classes.length + 1) + 1;
+      const matches = updated.classes.filter(cls => cls.name.toLowerCase() === action.name.toLowerCase());
+      if (matches.length > 1) break;
+      const existing = matches[0];
+      if (existing) {
+        existing.attributes = appendMissingMembers(existing.attributes, action.attributes ?? []);
+        existing.methods = appendMissingMembers(existing.methods, action.methods ?? []);
+        break;
       }
+      const displayId = updated.nextDisplayId || updated.classes.length + 1;
+      updated.classes.push({
+        id: 'c-' + displayId,
+        displayId,
+        name: action.name,
+        position: { x: 100, y: 100 + 60 * updated.classes.length },
+        attributes: (action.attributes ?? []).map(({ name, type }) => ({ name, type })),
+        methods: (action.methods ?? []).map(({ name, returns }) => ({ name, returns })),
+      });
+      updated.nextDisplayId = displayId + 1;
       break;
     }
     case 'create_relation': {
@@ -218,6 +225,7 @@ export function applyActionsToDiagram(actions: ActionSuggestion[], diagram: Diag
   const changes: string[] = [];
   const errors: string[] = [];
   actions.forEach(a => {
+    if (a.type === 'noop') return;
     const before = JSON.stringify(d);
     const next = applyActionToDiagram(a, d);
     const after = JSON.stringify(next);
@@ -428,8 +436,9 @@ function removeAccents(str: string) {
 }
 
 function guessTypeForField(rawName: string): 'Int' | 'Float' | 'String' | 'Bool' | 'Date' | 'DateTime' {
-  const n = removeAccents(rawName).toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (n === 'id' || /(^|_)(id|codigo|cod|nro|numero)(_|$)/.test(n)) return 'Int';
+  const words = removeAccents(rawName).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  const n = words.replace(/[^a-z0-9]/g, '');
+  if (/(^|[^a-z0-9])id([^a-z0-9]|$)/.test(words) || /^(codigo|cod|nro|numero)$/.test(n)) return 'Int';
   if (/edad|cantidad|stock|anios|anos/.test(n)) return 'Int';
   if (/altura|peso|precio|total|monto|saldo|importe|distancia|area|tasa/.test(n)) return 'Float';
   if (/fechahora|timestamp|datetime/.test(n)) return 'DateTime';
@@ -561,30 +570,52 @@ export async function suggestActionFromText(userText: string): Promise<ActionSug
   return { type: 'noop' };
 }
 
+function bindInlineAttributes(actions: ActionSuggestion[], userText: string): ActionSuggestion[] {
+  const creations = actions.filter(action => action.type === 'create_class');
+  if (creations.length !== 1) return actions;
+  const creation = creations[0];
+  const normalize = (name: string) => removeAccents(name.trim()).toLowerCase();
+  const inline = normalize(userText).match(/^(?:crea(?:r)?|nuev[ao])\s+(?:(?:un|una|la)\s+)?(?:clase|tabla|entidad|modelo)\s+(.+?)[,\s]+(?:con\s+)?(?:los?\s+|las?\s+)?(?:atributos?|campos?|propiedades)\s*:?\s*(.+?)\.?$/s);
+  if (!inline || inline[1] !== normalize(creation.name)) return actions;
+
+  // Repair numeric references only for an unambiguous list in the creation command.
+  const members = inline[2].split(/\s*,\s*(?:y\s+)?|\s+y\s+/).map(part =>
+    part.trim().match(/^([\p{L}_][\p{L}\p{N}_]*)(?:\s*(?::|\btipo\s+)\s*[\p{L}][\p{L}\p{N}_]*)?$/u)?.[1]
+  );
+  if (members.some(member => !member)) return actions;
+  return actions.map(action => {
+    if (action.type !== 'add_attribute' || !members.includes(normalize(action.attribute.name)) ||
+        (action.targetName && normalize(action.targetName) !== inline[1])) return action;
+    return { ...action, targetNumber: undefined, targetName: creation.name };
+  });
+}
+
 // Parse one instruction that may contain multiple actions (e.g., many "crear tabla ...")
 export async function suggestActionsFromText(userText: string): Promise<ActionSuggestion[]> {
   if (!OPENAI_API_KEY) return [];
 
   const MULTI_PROMPT = `Eres un asistente que convierte una INSTRUCCIÓN en español en una LISTA de acciones JSON.
 Responde SOLO con un arreglo JSON ([]). Cada elemento debe seguir UNO de estos formatos:
-- { "type": "create_class", "name": string, "attributes"?: [{"name": string, "type": "Int|Float|String|Bool|Date|DateTime"}] }
+- { "type": "create_class", "name": string, "attributes"?: [{"name": string, "type": "Int|Float|String|Bool|Date|DateTime"}], "methods"?: [{"name": string, "returns": string}] }
 - { "type": "delete_class", "targetNumber"?: number, "targetName"?: string }
 - { "type": "add_attribute", "targetNumber"?: number, "targetName"?: string, "attribute": {"name": string, "type": "Int|Float|String|Bool|Date|DateTime"} }
 - { "type": "update_attribute", "targetNumber"?: number, "targetName"?: string, "fromName": string, "toName"?: string, "dataType"?: string }
 - { "type": "delete_attribute", "targetNumber"?: number, "targetName"?: string, "name": string }
 - { "type": "add_method", "targetNumber"?: number, "targetName"?: string, "method": {"name": string, "returns": string} }
 - { "type": "delete_method", "targetNumber"?: number, "targetName"?: string, "name": string }
-- { "type": "create_relation", "originNumber": number, "destNumber": number, "relationType": "asociacion"|"herencia"|"agregacion"|"composicion", "originCard"?: string, "destCard"?: string, "verb"?: string }
+- { "type": "create_relation", "originNumber"?: number, "destNumber"?: number, "originName"?: string, "destName"?: string, "relationType": "asociacion"|"herencia"|"agregacion"|"composicion", "originCard"?: string, "destCard"?: string, "verb"?: string }
 - { "type": "delete_relation", "originNumber": number, "destNumber": number }
 
 Reglas:
-- Si la instrucción menciona varias clases/tablas (separadas por comas o conectores), devuelve múltiples objetos create_class (uno por clase).
-- Si la instrucción menciona múltiples atributos separados por comas (ej: "id, nombre, edad"), devuelve múltiples objetos add_attribute (uno por atributo).
+- Devuelve un create_class por cada clase solicitada con sus atributos en attributes y sus métodos en methods. Ordena las creaciones antes de las acciones que dependen de ellas.
+- Usa add_attribute para agregar a una clase existente. Para referencias a clases creadas en el mismo lote, usa su nombre exacto. Usa targetNumber, originNumber o destNumber solo si la instrucción identifica la clase con ese número.
 - Reconoce comandos de eliminación: "eliminar", "borrar", "quitar", "remover" seguidos de "clase", "tabla" y número o nombre.
 - Reconoce comandos de atributos: "añadir", "agregar", "eliminar", "borrar", "actualizar", "cambiar" seguidos de "atributo", "campo", "propiedad".
 - Normaliza tipos de atributos y relación como en el prompt anterior. Si asociación sin cardinalidades, usa 1..1 por defecto.
 - Si no entiendes, devuelve [].
 Ejemplos:
+Entrada: "crear clase categoria, con atributos: id_categoria, descripcion"
+Salida: [{"type":"create_class","name":"categoria","attributes":[{"name":"id_categoria","type":"Int"},{"name":"descripcion","type":"String"}]}]
 Entrada: "crear tabla Usuario, crear tabla Producto y Factura"
 Salida: [
   {"type":"create_class","name":"Usuario"},
@@ -635,10 +666,11 @@ Salida: [
       // sometimes returns a single object
       if (arr && typeof arr === 'object') arr = [arr]; else return [];
     }
-    return (arr as any[])
+    const actions = (arr as any[])
       .filter(Boolean)
       .map(a => normalizeSuggestion(a as ActionSuggestion))
       .filter(a => a && typeof (a as any).type === 'string');
+    return bindInlineAttributes(actions, userText);
   } catch (e) {
     console.error('AI suggestActions error', e);
     return [];

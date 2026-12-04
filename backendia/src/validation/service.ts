@@ -1,6 +1,6 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import type { Server } from 'socket.io';
-import { previousCatalogVersion, ValidationCoordinator } from './coordinator.js';
+import { previousCatalogVersions, ValidationCoordinator } from './coordinator.js';
 import { isolationClassId } from './isolation.js';
 import type { Finding, Reference } from './types.js';
 import { decisionSelect, decisionTypes, latestFirst, saveDecision } from './decisions.js';
@@ -40,10 +40,10 @@ export async function recordValidationDecision(projectId: number, actorId: numbe
 }
 
 export const validation = new ValidationCoordinator({
-  async readDiagram(projectId) {
-    const project = await prisma.proyecto.findUnique({ where: { id_proyecto: projectId }, select: { diagrama_json: true } });
+  async readProject(projectId) {
+    const project = await prisma.proyecto.findUnique({ where: { id_proyecto: projectId }, select: { diagrama_json: true, descripcion: true } });
     if (!project) throw new Error('Proyecto no disponible.');
-    return project.diagrama_json;
+    return { diagram: project.diagrama_json, description: project.descripcion };
   },
   async readCached(projectId, snapshotId, version) {
     const run = await prisma.validationRun.findUnique({ where: { projectId_snapshotHash_catalogVersion: { projectId, snapshotHash: snapshotId, catalogVersion: version } }, include: { notices: { where: { status: 'ACTIVE' } } } });
@@ -59,7 +59,7 @@ export const validation = new ValidationCoordinator({
   async readClosed(projectId, snapshotId, catalogVersion) {
     const notices = await prisma.validationNotice.findMany({
       where: {
-        status: 'RESOLVED', run: { projectId, snapshotHash:snapshotId, catalogVersion: { in: [catalogVersion, previousCatalogVersion()] } },
+        status: 'RESOLVED', run: { projectId, snapshotHash:snapshotId, catalogVersion: { in: [catalogVersion, ...previousCatalogVersions()] } },
         OR: [{ ruleCode: { in: ['G02','G03'] } }, { actions: { some: {} } }],
       },
       select: { id:true, ruleCode:true, affected:true, proposal:true },

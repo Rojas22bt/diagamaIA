@@ -123,25 +123,14 @@ function AudioRecorder({ onTranscript }: AudioRecorderProps) {
   );
 }
 
-const AudioIAPage: React.FC = () => {
+const AudioIAPage: React.FC<{ onApply: (actions: ActionSuggestion[]) => void }> = ({ onApply }) => {
   const [aiResults, setAiResults] = useState<ActionSuggestion[]>([]);
   const [isCallingAI, setIsCallingAI] = useState(false);
   const [manualPrompt, setManualPrompt] = useState("");
   const [tab, setTab] = useState<'voz' | 'texto'>("voz");
   const aiResultPretty = useMemo(() => JSON.stringify(aiResults, null, 2), [aiResults]);
 
-  const applySuggestion = (s: ActionSuggestion | undefined) => {
-    if (!s) return;
-    const evt = new CustomEvent<ActionSuggestion>('diagram-ai-action', { detail: s });
-    window.dispatchEvent(evt);
-  };
-
-  const applyAll = async (list: ActionSuggestion[]) => {
-    for (const s of list) {
-      applySuggestion(s);
-      await new Promise((r) => setTimeout(r, 60));
-    }
-  };
+  const first = aiResults[0];
 
   return (
     <div className="voice-panel">
@@ -197,16 +186,16 @@ const AudioIAPage: React.FC = () => {
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => applySuggestion(aiResults[0])}
-            disabled={aiResults.length === 0 || aiResults[0]?.type === 'noop'}
+            onClick={() => first && onApply([first])}
+            disabled={isCallingAI || !first || first.type === 'noop'}
           >
             Aplicar 1.º resultado
           </button>
           <button
             type="button"
             className="ai-btn primary"
-            onClick={() => applyAll(aiResults)}
-            disabled={aiResults.length === 0}
+            onClick={() => onApply(aiResults)}
+            disabled={isCallingAI || !aiResults.some(action => action.type !== 'noop')}
           >
             Aplicar todos
           </button>

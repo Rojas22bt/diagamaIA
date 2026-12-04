@@ -2,6 +2,7 @@ import { invertedSalesMultiplicities, salesEndpoints } from './sales-multiplicit
 import { isRecord, parseDiagram } from './diagram.js';
 import { connectedComponents } from './graph.js';
 import { allowsMany, multiplicity } from './multiplicity.js';
+import { isStructuralType, readRelationAnalysis, relationAnalysisSchema } from './structural-relations.js';
 import type { Diagram, Finding } from './types.js';
 
 type LinkDetails = { from: number; to: number; type: string; originCard: string; destCard: string; verb: string };
@@ -12,13 +13,14 @@ export type IsolationProposal =
 
 export const isolationSchema = { type: 'array', maxItems: 12, items: {
   type: 'object', additionalProperties: false,
-  required: ['kind','isolatedId','componentId','from','to','type','fromPerTo','toPerFrom','verb','reason'],
+  required: ['kind','isolatedId','componentId','from','to','type','fromPerTo','toPerFrom','verb','reason','analysis'],
   properties: {
-    kind: {type:'string',enum:['delete','connect','bridge','keep','associate']}, isolatedId: {type:['integer','null']},
+    kind: {type:'string',enum:['delete','connect','bridge','keep','associate','relate']}, isolatedId: {type:['integer','null']},
     componentId: {type:['integer','null']},
     from:{type:['integer','null']}, to:{type:['integer','null']},
     type:{enum:['asociacion','agregacion','composicion','herencia',null],type:['string','null']},
-    fromPerTo:{type:['string','null']},toPerFrom:{type:['string','null']},verb:{type:['string','null']},reason:{type:'string'}
+    fromPerTo:{type:['string','null']},toPerFrom:{type:['string','null']},verb:{type:['string','null']},reason:{type:'string'},
+    analysis: relationAnalysisSchema,
   }
 } };
 
@@ -93,6 +95,11 @@ export function isolationFindings(input: unknown, context: OptionContext): Findi
     },context);
     if (!proposal) continue;
     let explanation = item.reason.trim();
+    if (proposal.kind !== 'delete' && isStructuralType(proposal.type)) {
+      const analysis = readRelationAnalysis(item.analysis);
+      if (!analysis || analysis.supportedType !== proposal.type || analysis.question) continue;
+      explanation = analysis.evidence;
+    }
     if (proposal.kind !== 'delete' && proposal.type === 'asociacion') {
       const endpoints = [proposal.from,proposal.to].map(id => context.classes.find(c=>c.displayId===id)!);
       const [source,target] = endpoints;

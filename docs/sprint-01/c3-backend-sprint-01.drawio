@@ -1,0 +1,180 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="sprint-01-c3" name="C3 · Backend API">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1870" pageHeight="1235" pageScale="1" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="titulo" value="&lt;span style=&quot;font-size:45px;color:#132b43;font-weight:bold;&quot;&gt;C3 · Diagrama de componentes&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="55" y="41" width="671" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitulo" value="&lt;span style=&quot;font-size:24px;color:#36516a;&quot;&gt;Backend API del Diagramador Inteligente · Sprint 1&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="57" y="102" width="552" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="sistema" value="" style="rounded=1;arcSize=3;dashed=1;dashPattern=6 4;strokeWidth=1.6;fillColor=#ffffff;strokeColor=#8f9fae;html=1;" vertex="1" parent="1">
+          <mxGeometry x="55" y="327" width="1785" height="878" as="geometry" />
+        </mxCell>
+        <mxCell id="backend" value="" style="rounded=1;arcSize=3;dashed=1;dashPattern=6 4;strokeWidth=1.6;fillColor=#f7fafc;strokeColor=#8f9fae;html=1;" vertex="1" parent="1">
+          <mxGeometry x="535" y="350" width="1270" height="645" as="geometry" />
+        </mxCell>
+        <mxCell id="backend-titulo" value="&lt;span style=&quot;font-size:25px;color:#132b43;font-weight:bold;&quot;&gt;Backend API&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="560" y="361" width="161" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="backend-tecnologia" value="&lt;span style=&quot;font-size:18px;color:#36516a;&quot;&gt;[Contenedor · Node.js con Express y TypeScript]&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="561" y="394" width="391" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="sistema-titulo" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Diagramador Inteligente&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1142" width="276" height="39" as="geometry" />
+        </mxCell>
+        <mxCell id="sistema-tipo" value="&lt;span style=&quot;font-size:17px;color:#36516a;&quot;&gt;[Sistema de software]&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;spacing=0;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1174" width="175" height="33" as="geometry" />
+        </mxCell>
+        <mxCell id="arista-1" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=0.50000;exitY=1.00000;entryX=0.50000;entryY=0.00000;" edge="1" parent="1" source="usuario" target="frontend">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arista-2" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.46914;entryX=0.00000;entryY=0.39716;" edge="1" parent="1" source="frontend" target="rest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arista-3" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=0.50000;exitY=1.00000;entryX=0.00000;entryY=0.48000;" edge="1" parent="1" source="frontend" target="socket">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="258" y="850" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-4" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.15603;entryX=0.00000;entryY=0.49550;" edge="1" parent="1" source="rest" target="auth">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="887" y="557" />
+              <mxPoint x="887" y="463" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-5" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.42553;entryX=0.00000;entryY=0.49550;" edge="1" parent="1" source="rest" target="usuarios">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arista-6" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.60284;entryX=0.00000;entryY=0.50450;" edge="1" parent="1" source="rest" target="proyectos">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="901" y="620" />
+              <mxPoint x="901" y="728" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-7" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.82270;entryX=0.00000;entryY=0.50450;" edge="1" parent="1" source="rest" target="invitaciones">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="878" y="651" />
+              <mxPoint x="878" y="860" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-8" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.50450;entryX=0.00000;entryY=0.17178;" edge="1" parent="1" source="usuarios" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1436" y="596" />
+              <mxPoint x="1436" y="650" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-9" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.50450;entryX=0.00000;entryY=0.50307;" edge="1" parent="1" source="proyectos" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1453" y="728" />
+              <mxPoint x="1453" y="704" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-10" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.50450;entryX=0.00000;entryY=0.83436;" edge="1" parent="1" source="invitaciones" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1423" y="860" />
+              <mxPoint x="1423" y="758" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-11" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=1.00000;exitY=0.85333;entryX=0.17647;entryY=1.00000;" edge="1" parent="1" source="socket" target="prisma">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="850" y="906" />
+              <mxPoint x="850" y="955" />
+              <mxPoint x="1560" y="955" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arista-12" style="html=1;noEdgeStyle=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#526b83;exitPerimeter=0;entryPerimeter=0;exitX=0.50196;exitY=1.00000;entryX=0.61658;entryY=0.00000;" edge="1" parent="1" source="prisma" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="usuario-icono" value="" style="ellipse;aspect=fixed;fillColor=#103e69;strokeColor=#103e69;html=1;" vertex="1" parent="1">
+          <mxGeometry x="230.0" y="155" width="56" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="usuario" value="&lt;span style=&quot;font-size:25px;color:#ffffff;font-weight:bold;&quot;&gt;Usuario&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Persona]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Diseña diagramas de clases UML.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#103e69;strokeColor=#103e69;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="99" y="194" width="318" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="frontend" value="&lt;span style=&quot;font-size:25px;color:#ffffff;font-weight:bold;&quot;&gt;Frontend Web&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · React y TypeScript]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;Edita diagramas y muestra avisos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:18px;color:#ffffff;&quot;&gt;de ejemplo en el Sprint 1.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#156aa4;strokeColor=#156aa4;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="99" y="515" width="318" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="rest" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Rutas REST&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · Express]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Recibe y distribuye&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;solicitudes HTTP.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="580" y="535" width="250" height="141" as="geometry" />
+        </mxCell>
+        <mxCell id="socket" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Colaboración en vivo&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · Socket.IO]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Comprueba el acceso y&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;sincroniza el diagrama.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="580" y="778" width="250" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" value="&lt;span style=&quot;font-size:21px;color:#132b43;font-weight:bold;&quot;&gt;Autenticación de solicitudes&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · JWT]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Valida el token en rutas protegidas.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="408" width="302" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="usuarios" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Gestión de usuarios&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · TypeScript y bcrypt]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Registra usuarios e inicia sesión.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="540" width="302" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="proyectos" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Gestión de proyectos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · TypeScript]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Gestiona diagramas y roles.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="672" width="302" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="invitaciones" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Gestión de invitaciones&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · TypeScript]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Envía y gestiona invitaciones.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="804" width="302" height="111" as="geometry" />
+        </mxCell>
+        <mxCell id="prisma" value="&lt;span style=&quot;font-size:23px;color:#132b43;font-weight:bold;&quot;&gt;Persistencia de datos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#132b43;&quot;&gt;[Componente · Prisma Client]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;Lee y escribe usuarios,&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:17px;color:#132b43;&quot;&gt;proyectos e invitaciones.&lt;/span&gt;" style="rounded=1;arcSize=13;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#e4f2fc;strokeColor=#6599bb;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1515" y="622" width="255" height="163" as="geometry" />
+        </mxCell>
+        <mxCell id="base" value="&lt;span style=&quot;font-size:25px;color:#ffffff;font-weight:bold;&quot;&gt;Base de Datos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#ffffff;&quot;&gt;[Contenedor · PostgreSQL]&lt;/span&gt;&lt;br&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#ffffff;&quot;&gt;Proyecto.diagrama_json y tablas de auditoría&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:15px;color:#ffffff;&quot;&gt;ValidationRun, ValidationNotice y ValidationAction.&lt;/span&gt;" style="shape=cylinder3;boundedLbl=1;size=22;whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fillColor=#156aa4;strokeColor=#156aa4;strokeWidth=1.6;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1405" y="1020" width="386" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-1" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Usa el editor&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;[Navegador]&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="209" y="389" width="97" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-2" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Gestiona proyectos&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;[HTTPS / REST]&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="428" y="543" width="143" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-3" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Sincroniza cambios&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;[Socket.IO]&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="345" y="797" width="141" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-4" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Verifica el token&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="896" y="440" width="121" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-5" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Gestiona cuentas&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="867" y="570" width="126" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-6" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Gestiona proyectos&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="895" y="704" width="143" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-7" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Gestiona invitaciones&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="873" y="836" width="154" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-8" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Lee y guarda&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;usuarios&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1341" y="548" width="99" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-9" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Lee y guarda&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;proyectos&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1342" y="681" width="99" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-10" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Lee y guarda&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;invitaciones&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1431" y="806" width="99" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-11" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Consulta permisos y guarda cambios&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#f7fafc;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1049" y="932" width="263" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="etiqueta-12" value="&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;Lee y escribe&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;font-size:16px;color:#36516a;&quot;&gt;[SQL / Prisma]&lt;/span&gt;" style="text;html=1;align=center;verticalAlign=middle;spacing=0;fillColor=#ffffff;strokeColor=none;fontFamily=Segoe UI;" vertex="1" parent="1">
+          <mxGeometry x="1661" y="933" width="109" height="41" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

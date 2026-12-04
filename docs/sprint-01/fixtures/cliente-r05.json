@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "nextDisplayId": 2,
+  "classes": [
+    {
+      "id": "c-1",
+      "displayId": 1,
+      "name": "Cliente",
+      "position": { "x": 110, "y": 135 },
+      "size": { "width": 280, "height": 146 },
+      "attributes": [
+        { "name": "id_cliente", "type": "Int" },
+        { "name": "nombre", "type": "String" },
+        { "name": "nombre", "type": "String" }
+      ],
+      "methods": []
+    }
+  ],
+  "relations": []
+}

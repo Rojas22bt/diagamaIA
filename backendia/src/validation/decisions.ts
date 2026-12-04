@@ -5,7 +5,8 @@ import { Prisma } from '@prisma/client';
 import type { PrismaClient } from '@prisma/client';
 import { catalogVersion } from './coordinator.js';
 import { diagramKey, hash, isRecord, parseDiagram } from './diagram.js';
-import { applyAssociation } from './missing-associations.js';
+import { applyNewRelation } from './missing-associations.js';
+import { projectSnapshotId } from './project-context.js';
 
 export const decisionTypes = ['ACCEPTED', 'REJECTED'] as const;
 export type DecisionType = typeof decisionTypes[number];
@@ -25,8 +26,8 @@ export async function saveDecision(prisma: PrismaClient, projectId: number, acto
   noticeId: string, type: DecisionType, previousId: string | null, choice?: ReviewChoice) {
   return prisma.$transaction(async tx => {
     // Serialize decisions with each other and with saves to the project diagram.
-    const [project] = await tx.$queryRaw<{ diagrama_json: unknown }[]>`
-      SELECT diagrama_json FROM "Proyecto" WHERE id_proyecto = ${projectId} FOR UPDATE
+    const [project] = await tx.$queryRaw<{ diagrama_json: unknown; descripcion: string | null }[]>`
+      SELECT diagrama_json, descripcion FROM "Proyecto" WHERE id_proyecto = ${projectId} FOR UPDATE
     `;
     const member = await tx.detalle_Proyecto.findFirst({
       where: { id_proyecto: projectId, id_usuario: actorId, Permisos: { descripcion: { in: ['creador', 'editor'] } } },
@@ -38,7 +39,8 @@ export async function saveDecision(prisma: PrismaClient, projectId: number, acto
       select: { origin:true, ruleCode:true, affected:true, proposal:true, runId:true, run: { select: { snapshotHash: true } } },
     });
     let snapshotId: string | undefined;
-    try { snapshotId = hash(diagramKey(parseDiagram(project.diagrama_json))); } catch { /* The diagram has no valid current snapshot. */ }
+    try { snapshotId = projectSnapshotId(diagramKey(parseDiagram(project.diagrama_json)), project.descripcion); }
+    catch { /* The diagram has no valid current snapshot. */ }
     if (!notice || notice.run.snapshotHash !== snapshotId) {
       throw new DecisionError(409, 'El aviso ya no corresponde a la revisión vigente o todavía se está guardando.');
     }
@@ -71,13 +73,14 @@ export async function saveDecision(prisma: PrismaClient, projectId: number, acto
     if ((latest?.id ?? null) !== previousId) {
       throw new DecisionError(409, 'Otro colaborador cambió la decisión. Revisa el estado actual antes de volver a decidir.');
     }
-    const association = isRecord(notice.proposal) && notice.proposal.kind === 'create-association' ? notice.proposal : undefined;
-    let change: (ReturnType<typeof applyIsolation> | ReturnType<typeof applyReview> | ReturnType<typeof applyAssociation>)['change'] | undefined;
+    const newRelation = isRecord(notice.proposal) &&
+      (notice.proposal.kind === 'create-association' || notice.proposal.kind === 'create-structural-relation') ? notice.proposal : undefined;
+    let change: (ReturnType<typeof applyIsolation> | ReturnType<typeof applyReview> | ReturnType<typeof applyNewRelation>)['change'] | undefined;
     if (type === 'ACCEPTED' && (notice.proposal || deleteClass)) {
       let applied;
       try {
         if (review && choice) applied = applyReview(project.diagrama_json, review, choice);
-        else if (association) applied = applyAssociation(project.diagrama_json, association, randomUUID());
+        else if (newRelation) applied = applyNewRelation(project.diagrama_json, newRelation, randomUUID());
         else applied = applyIsolation(project.diagrama_json, deleteClass ? { kind:'delete', isolatedId } : notice.proposal, randomUUID());
       }
       catch { throw new DecisionError(409, 'El cambio ya no es válido para este diagrama. Vuelve a revisar el aviso.'); }

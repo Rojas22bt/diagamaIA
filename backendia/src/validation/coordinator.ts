@@ -1,13 +1,15 @@
 import { diagramKey, hash, parseDiagram } from './diagram.js';
 import { checkGraph } from './graph.js';
 import { isolationClassId } from './isolation.js';
-import { pairKey } from './missing-associations.js';
+import { pairKey, readStructuralRelation } from './missing-associations.js';
+import { relationEditIssue } from './review-options.js';
+import { projectSnapshotId, type ProjectValidationInput } from './project-context.js';
 import { checkRules } from './rules.js';
 import { analyzeSemantic, DEFAULT_MODEL, PROMPT_VERSION, selectSemanticContext } from './semantic.js';
 import type { Diagram, Finding, Notice, ValidationResult } from './types.js';
 
 export interface ValidationRepository {
-  readDiagram(projectId: number): Promise<unknown>;
+  readProject(projectId: number): Promise<ProjectValidationInput>;
   readCached(projectId: number, snapshotId: string, version: string): Promise<ValidationResult | null>;
   readClosed?(projectId: number, snapshotId: string, version: string): Promise<{ ids: string[]; isolated: number[] }>;
   save(result: ValidationResult, requestedById: number): Promise<void>;
@@ -23,7 +25,9 @@ interface Entry {
 type SemanticAnalyzer = typeof analyzeSemantic;
 const catalogFor = (prompt: string): string => `sprint2-v4:names-nfd:navigability-roles-methods:${process.env.OPENAI_MODEL || DEFAULT_MODEL}:${prompt}`;
 export const catalogVersion = () => catalogFor(PROMPT_VERSION);
-export const previousCatalogVersion = () => catalogFor('semantic-12-sales-multiplicities');
+export const previousCatalogVersions = () =>
+  ['semantic-16-inherited-identity', 'semantic-15-structural-relations', 'semantic-14-inherited-attributes', 'semantic-13-missing-associations',
+    'semantic-12-sales-multiplicities'].map(catalogFor);
 const noticeId = (projectId: string, snapshotId: string, version: string, fingerprint: string) =>
   hash(`${projectId}:${snapshotId}:${version}:${fingerprint}`);
 
@@ -35,19 +39,25 @@ function semanticLinks(diagram: Diagram, deterministic: Finding[], semantic: Fin
   }
   const independent = semantic.filter(finding => {
     const proposal = finding.proposal;
-    if (proposal?.kind !== 'create-association') return false;
+    if (proposal?.kind !== 'create-association' && proposal?.kind !== 'create-structural-relation') return false;
+    if (proposal.kind === 'create-structural-relation' && !readStructuralRelation(proposal, diagram)) return false;
     const pair = pairKey(proposal.from, proposal.to);
     if (linkedPairs.has(pair)) return false;
     linkedPairs.add(pair);
     return true;
   });
-  return independent.concat(semantic.filter(finding => {
+  return independent.concat(semantic.flatMap(finding => {
     const proposal = finding.proposal;
-    if (proposal?.kind === 'create-association') return false;
-    if (proposal?.kind === 'connect' || proposal?.kind === 'bridge') {
-      if (proposal.type === 'asociacion') return !linkedPairs.has(pairKey(proposal.from, proposal.to));
+    if (proposal?.kind === 'create-association' || proposal?.kind === 'create-structural-relation') return [];
+    if ((proposal?.kind === 'connect' || proposal?.kind === 'bridge') && linkedPairs.has(pairKey(proposal.from, proposal.to))) return [];
+    if (proposal?.kind === 'relation-review') {
+      const issue = relationEditIssue(diagram, proposal);
+      if (issue) {
+        const { proposal: _, ...advice } = finding;
+        return [{ ...advice, recommendation: advice.recommendation + ' ' + issue }];
+      }
     }
-    return true;
+    return [finding];
   }));
 }
 
@@ -61,11 +71,12 @@ export class ValidationCoordinator {
     private readonly publish: (result: ValidationResult) => Promise<void> = async () => {},
     private readonly semantic: SemanticAnalyzer = analyzeSemantic) {}
 
-  schedule(projectId: number, userId: number, input?: unknown): void {
+  schedule(projectId: number, userId: number, input?: ProjectValidationInput): void {
     if (input !== undefined) {
       try {
         const existing = this.entries.get(projectId);
-        if (existing && !existing.controller.signal.aborted && existing.result.catalogVersion === catalogVersion() && existing.result.diagramKey === diagramKey(parseDiagram(input)) &&
+        const snapshotId = projectSnapshotId(diagramKey(parseDiagram(input.diagram)), input.description);
+        if (existing && !existing.controller.signal.aborted && existing.result.catalogVersion === catalogVersion() && existing.result.snapshotId === snapshotId &&
           (!existing.finished || existing.result.status === 'ready' || Date.now() - existing.updatedAt < 60000)) return;
       } catch { /* The read endpoint reports invalid stored diagrams. */ }
     }
@@ -111,9 +122,10 @@ export class ValidationCoordinator {
   async current(projectId: number, userId: number): Promise<ValidationResult> {
     // Coalesce concurrent readers before DB access, including reconnects.
     const generation = this.generations.get(projectId) ?? 0;
-    const diagram = parseDiagram(await this.repository.readDiagram(projectId));
+    const project = await this.repository.readProject(projectId);
+    const diagram = parseDiagram(project.diagram);
     const key = diagramKey(diagram);
-    const snapshotId = hash(key);
+    const snapshotId = projectSnapshotId(key, project.description);
     const version = catalogVersion();
     const existing = this.entries.get(projectId);
     if (existing && !existing.controller.signal.aborted && existing.result.snapshotId === snapshotId && existing.result.catalogVersion === version &&
@@ -128,16 +140,19 @@ export class ValidationCoordinator {
     if (raced && !raced.controller.signal.aborted && raced.result.snapshotId === snapshotId && raced.result.catalogVersion === version &&
       (!raced.finished || raced.result.status === 'ready' || Date.now() - raced.updatedAt < 60000)) return raced.result;
     existing?.controller.abort();
-    const context = selectSemanticContext(diagram);
+    const context = selectSemanticContext(diagram, project.description);
     const deterministic = [...checkRules(diagram), ...checkGraph(diagram)];
     const projectKey = String(projectId);
     const deterministicNotices = this.notices(deterministic, projectKey, snapshotId, version);
     const closedIds = new Set(closed?.ids);
     // Keep decisions about unchanged local rules when upgrading a saved review.
-    for (const finding of deterministic) {
-      const fingerprint = hash(JSON.stringify(finding));
-      if (closedIds.has(noticeId(projectKey, snapshotId, previousCatalogVersion(), fingerprint))) {
-        closedIds.add(noticeId(projectKey, snapshotId, version, fingerprint));
+    if (closedIds.size) {
+      const previous = previousCatalogVersions();
+      for (const finding of deterministic) {
+        const fingerprint = hash(JSON.stringify(finding));
+        if (previous.some(old => closedIds.has(noticeId(projectKey, snapshotId, old, fingerprint)))) {
+          closedIds.add(noticeId(projectKey, snapshotId, version, fingerprint));
+        }
       }
     }
     const hasSemantic = context.classes.length > 0;
@@ -196,8 +211,9 @@ export class ValidationCoordinator {
     if (!current()) return;
     try {
       // Also protects against updates from another worker/process.
-      const latest = diagramKey(parseDiagram(await this.repository.readDiagram(projectId)));
-      if (!current() || latest !== entry.result.diagramKey) return;
+      const latest = await this.repository.readProject(projectId);
+      const latestSnapshot = projectSnapshotId(diagramKey(parseDiagram(latest.diagram)), latest.description);
+      if (!current() || latestSnapshot !== entry.result.snapshotId) return;
       // Keep deterministic connectivity rows in storage even when this review already hides it.
       const { snapshotId, catalogVersion } = entry.result;
       const tracked = new Set(entry.result.notices.map(notice => notice.id));

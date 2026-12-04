@@ -151,15 +151,16 @@ export const initializeSocketIO = (httpServer: HTTPServer) => {
                     // Asegurar que los datos estén en formato string para la base de datos
                     const dataToSave = typeof diagramData === 'string' ? diagramData : JSON.stringify(diagramData);
                     
-                    await prisma.proyecto.update({
+                    const { descripcion } = await prisma.proyecto.update({
                         where: { id_proyecto: projectId },
                         data: { 
                             diagrama_json: dataToSave
-                        }
+                        },
+                        select: { descripcion: true },
                     });
                     
                     console.log(`Diagrama guardado en BD para proyecto ${projectId}`);
-                    validation.schedule(projectId, socket.userId, parsedDiagram);
+                    validation.schedule(projectId, socket.userId, { diagram: parsedDiagram, description: descripcion });
                 }
 
                 // Registrar acción para auditoría

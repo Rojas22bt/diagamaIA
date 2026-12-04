@@ -74,7 +74,7 @@ export function ValidationWorkspace({
   const members = new Set(selected?.affected.filter(ref => ref.kind === 'class').map(ref => ref.displayId));
   const alternatives = disconnectScope === undefined ? [] : notices.filter(n => {
     const link = n.proposal;
-    if (link?.kind === 'create-association') return members.has(link.from) || members.has(link.to);
+    if (link?.kind === 'create-association' || link?.kind === 'create-structural-relation') return members.has(link.from) || members.has(link.to);
     if (!['S04','S05'].includes(n.ruleCode)) return false;
     if (componentScope(n) === disconnectScope) return true;
     return (link?.kind === 'connect' || link?.kind === 'bridge') && (members.has(link.from) || members.has(link.to));
@@ -82,15 +82,21 @@ export function ValidationWorkspace({
   const proposal = selected?.proposal;
   const association = proposal?.kind === 'create-association' ? proposal : undefined;
   const review = proposal?.kind === 'attribute-review' || proposal?.kind === 'relation-review' ? proposal : undefined;
+  const inheritedIdentity = selected?.ruleCode === 'R12';
+  const inheritedAttribute = inheritedIdentity || selected?.ruleCode === 'R11';
   const choices: { choice: ReviewChoice; label: string }[] = [];
   if (review?.kind === 'attribute-review') {
     if (review.suggestedType) choices.push({ choice: 'change-type', label: 'Cambiar tipo a ' + review.suggestedType });
-    choices.push({ choice: 'remove-attribute', label: 'Eliminar atributo' });
+    const label = inheritedIdentity ? 'Quitar ID propio de la subclase'
+      : inheritedAttribute ? 'Quitar atributo de la subclase' : 'Eliminar atributo';
+    choices.push({ choice: 'remove-attribute', label });
   }
   if (review?.kind === 'relation-review') choices.push({ choice: 'edit-relation', label: 'Aplicar cambio de relación' });
-  if (review) choices.push({ choice: 'keep', label: 'Conservar todo' });
+  if (review) choices.push({ choice: 'keep', label: inheritedAttribute ? 'Conservar atributo' : 'Conservar todo' });
   const relation = review?.kind === 'relation-review' ? relations.find(r => r.id === review.id) : undefined;
   const className = (id: number) => classes.find(c => c.displayId === id)?.name ?? ('Clase #' + id);
+  const proposedFrom = relation && className(review?.kind === 'relation-review' && review.reverse ? relation.toDisplayId : relation.fromDisplayId);
+  const proposedTo = relation && className(review?.kind === 'relation-review' && review.reverse ? relation.fromDisplayId : relation.toDisplayId);
   const canDeleteIsolated = isolatedClass !== undefined &&
     !relations.some(r => r.fromDisplayId === isolatedClass || r.toDisplayId === isolatedClass);
   const canDecide = role === 'creador' || role === 'editor';
@@ -242,7 +248,7 @@ export function ValidationWorkspace({
                 </section>
               )}
 
-              {review?.kind === 'attribute-review' && (
+              {review?.kind === 'attribute-review' && !inheritedAttribute && (
                 <section className="validation-alternatives" aria-label="Opciones para el atributo">
                   <h3>{className(review.displayId)}.{review.name}</h3>
                   <p>Tipo actual <code>{review.currentType || 'sin tipo'}</code>
@@ -252,8 +258,9 @@ export function ValidationWorkspace({
               )}
               {review?.kind === 'relation-review' && relation && (
                 <section className="validation-alternatives" aria-label="Opciones para la relación">
-                  <h3>{className(relation.fromDisplayId)} → {className(relation.toDisplayId)}</h3>
-                  <p>Tipo de relación {review.currentType} → {review.type}</p>
+                  <h3>{proposedFrom} → {proposedTo}</h3>
+                  {review.currentType !== review.type && <p>Tipo de relación {review.currentType} → {review.type}</p>}
+                  {review.reverse && <p>{review.type === 'herencia' ? 'El triángulo quedará junto a ' : 'El rombo quedará junto a '}{proposedTo}.</p>}
                   {review.type === 'asociacion' && <p>
                     {className(relation.fromDisplayId)} <strong>[{review.originCard}]</strong>
                     {' — '}<strong>[{review.destCard}]</strong> {className(relation.toDisplayId)}
@@ -269,8 +276,11 @@ export function ValidationWorkspace({
                 </section>
               )}
               {disconnectScope === undefined && reviewFinished && (
-                <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id} choices={review ? choices : undefined}
-                  acceptLabel={association ? 'Aceptar y crear la asociación' : undefined}
+                <NoticeDecision key={selected.id} projectId={projectId} noticeId={selected.id}
+                  choices={review ? choices : inheritedAttribute ? [{ label: 'Conservar atributo', type: 'REJECTED' }]
+                    : selected.ruleCode === 'S03' ? [{ label: 'Conservar relación', type: 'REJECTED' }] : undefined}
+                  acceptLabel={association ? 'Aceptar y crear la asociación'
+                    : proposal?.kind === 'create-structural-relation' ? 'Aceptar y crear la relación' : undefined}
                   canDecide={canDecide} onSaved={closeDecidedNotice} />
               )}
             </div>

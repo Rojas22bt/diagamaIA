@@ -1,6 +1,7 @@
 import { isRecord, MAX_RELATIONS, parseDiagram } from './diagram.js';
 import { allowsMany, multiplicity } from './multiplicity.js';
 import { canonicalName, invertedSalesMultiplicities, isSalesNoteName } from './sales-multiplicities.js';
+import { closesStructuralCycle, isStructuralType, readRelationAnalysis, type StructuralType } from './structural-relations.js';
 import type { Diagram, Finding } from './types.js';
 
 export type AssociationProposal = {
@@ -12,6 +13,8 @@ export type AssociationProposal = {
   verb: string;
   associationClass?: { name: string; attributes: { name: string; type: string }[] };
 };
+export type StructuralProposal = { kind: 'create-structural-relation'; from: number; to: number; type: StructuralType };
+export type NewRelationProposal = AssociationProposal | StructuralProposal;
 
 const salesDetails = new Set(['detalleventa', 'detallenotaventa', 'lineaventa', 'lineadeventa', 'itemventa']);
 export const pairKey = (from: number, to: number) => `${Math.min(from, to)}:${Math.max(from, to)}`;
@@ -105,25 +108,53 @@ function readAssociation(value: Record<string, unknown>, diagram: Diagram) {
   return { kind: 'create-association' as const, from, to, originCard, destCard, verb: verb.trim() };
 }
 
-export function semanticAssociationFindings(input: unknown, diagram: Diagram): Finding[] {
+export function readStructuralRelation(value: Record<string, unknown>, diagram: Diagram): StructuralProposal | undefined {
+  const { from, to, type } = value;
+  if (typeof from !== 'number' || typeof to !== 'number' || !isStructuralType(type) ||
+      !canPropose(diagram, from, to) || closesStructuralCycle(diagram, from, to, type) ||
+      (type === 'herencia' && closesStructuralCycle(diagram, to, from, type))) return;
+  return { kind: 'create-structural-relation', from, to, type };
+}
+
+const structuralLabels: Record<StructuralType, string> = {
+  herencia: 'herencia', agregacion: 'agregación', composicion: 'composición',
+};
+
+export function semanticRelationFindings(input: unknown, diagram: Diagram): Finding[] {
   if (!Array.isArray(input) || input.length > 12) return [];
   return input.flatMap(item => {
-    if (!isRecord(item) || item.kind !== 'associate' || item.type !== 'asociacion' ||
-        typeof item.reason !== 'string' || !item.reason.trim() || item.reason.length > 1200) return [];
-    const proposal = readAssociation({ ...item, originCard: item.fromPerTo, destCard: item.toPerFrom }, diagram);
-    return proposal ? [associationFinding(diagram, proposal, item.reason.trim(), 'S07')] : [];
+    if (!isRecord(item) || typeof item.reason !== 'string' || !item.reason.trim() || item.reason.length > 1200) return [];
+    if (item.kind === 'associate' && item.type === 'asociacion') {
+      const proposal = readAssociation({ ...item, originCard: item.fromPerTo, destCard: item.toPerFrom }, diagram);
+      return proposal ? [associationFinding(diagram, proposal, item.reason.trim(), 'S07')] : [];
+    }
+    if (item.kind !== 'relate') return [];
+    const proposal = readStructuralRelation(item, diagram);
+    const analysis = readRelationAnalysis(item.analysis);
+    if (!proposal || !analysis || analysis.supportedType !== proposal.type || analysis.question) return [];
+    const from = diagram.classes.find(cls => cls.displayId === proposal.from)!.name;
+    const to = diagram.classes.find(cls => cls.displayId === proposal.to)!.name;
+    const label = structuralLabels[proposal.type];
+    const description = proposal.type === 'herencia'
+      ? `${from} hereda de ${to}. El triángulo apunta a ${to}.`
+      : `${from} es parte de ${to}. El rombo ${proposal.type === 'composicion' ? 'relleno' : 'vacío'} va junto a ${to}.`;
+    return [{ ruleCode: 'S07', origin: 'semantic', severity: 'recommendation', title: `Proponer ${label} entre ${from} y ${to}`,
+      explanation: analysis.evidence, recommendation: `${description} ${item.reason.trim()}`,
+      affected: [proposal.from, proposal.to].map(displayId => ({ kind: 'class', displayId })), proposal }];
   });
 }
 
-export function applyAssociation(raw: unknown, stored: Record<string, unknown>, id: string) {
+export function applyNewRelation(raw: unknown, stored: Record<string, unknown>, id: string) {
   const model = typeof raw === 'string' ? JSON.parse(raw) as unknown : raw;
   const diagram = parseDiagram(model);
-  const proposal = readAssociation(stored, diagram);
-  if (!proposal || !isRecord(model) || !Array.isArray(model.relations)) throw new Error('La asociación propuesta ya no corresponde al diagrama.');
+  const proposal = stored.kind === 'create-structural-relation' ? readStructuralRelation(stored, diagram) : readAssociation(stored, diagram);
+  if (!proposal || !isRecord(model) || !Array.isArray(model.relations)) throw new Error('La relación propuesta ya no corresponde al diagrama.');
   const link = {
-    id, fromDisplayId: proposal.from, toDisplayId: proposal.to, type: 'asociacion',
-    originCard: proposal.originCard, destCard: proposal.destCard, verb: proposal.verb,
-    ...(stored.associationClass === undefined ? {} : { associationClass: stored.associationClass }),
+    id, fromDisplayId: proposal.from, toDisplayId: proposal.to,
+    ...(proposal.kind === 'create-structural-relation' ? { type: proposal.type } : {
+      type: 'asociacion', originCard: proposal.originCard, destCard: proposal.destCard, verb: proposal.verb,
+      ...(stored.associationClass === undefined ? {} : { associationClass: stored.associationClass }),
+    }),
   };
   const relation = parseDiagram({ classes: model.classes, relations: [link] }).relations[0]!;
   return { updated: { ...model, relations: [...model.relations, relation] },

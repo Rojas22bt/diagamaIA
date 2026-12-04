@@ -34,6 +34,8 @@ import type { RootState } from '../store/store';
 import type { Project } from '../api/projectApi';
 import '../styles/ProjectDashboard.css';
 
+const MAX_PROJECT_DESCRIPTION_LENGTH = 1200;
+
 const ProjectDashboard: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -78,7 +80,7 @@ const ProjectDashboard: React.FC = () => {
     try {
       const resultAction = await dispatch(createProject({
         titulo: projectName,
-        descripcion: projectDescription
+        descripcion: projectDescription.trim()
       }) as any);
       if (createProject.fulfilled.match(resultAction)) {
         setOpenDialog(false);
@@ -283,10 +285,16 @@ const ProjectDashboard: React.FC = () => {
         </Fab>
 
         <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
-          <DialogTitle>🚀 Crear Nuevo Proyecto UML</DialogTitle>
+          <DialogTitle>Crear proyecto UML</DialogTitle>
           <DialogContent>
             <TextField autoFocus margin="dense" label="Nombre del proyecto" fullWidth variant="outlined" value={projectName} onChange={(e) => setProjectName(e.target.value)} sx={{ mb: 2 }} />
-            <TextField margin="dense" label="Descripción (opcional)" fullWidth multiline rows={3} variant="outlined" value={projectDescription} onChange={(e) => setProjectDescription(e.target.value)} />
+            <TextField
+              margin="dense" label="Descripción del tema (opcional)" fullWidth multiline rows={4} variant="outlined"
+              value={projectDescription} onChange={e => setProjectDescription(e.target.value)}
+              slotProps={{ htmlInput: { maxLength: MAX_PROJECT_DESCRIPTION_LENGTH } }}
+              placeholder="Ejemplo: Una biblioteca presta libros a socios. Cada préstamo pertenece a un socio y registra los ejemplares entregados."
+              helperText="Describe qué modelas y las reglas principales. El validador enviará este texto a OpenAI para revisar el diagrama."
+            />
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setOpenDialog(false)}>Cancelar</Button>

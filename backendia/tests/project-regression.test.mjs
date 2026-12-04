@@ -28,7 +28,7 @@ test('existing API and Socket.IO: save, reload, 3 collaborators, reconnect and d
   const secret = `isolated-test-${suffix}`;
   const server = spawn(process.execPath, ['dist/server.js'], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, DATABASE_URL: url, JWT_SECRET: secret, PORT: '55492' },
+    env: { ...process.env, DATABASE_URL: url, JWT_SECRET: secret, PORT: '55492', OPENAI_API_KEY: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const clients = [];
@@ -57,8 +57,14 @@ test('existing API and Socket.IO: save, reload, 3 collaborators, reconnect and d
       return response.json();
     };
     const original = { version: 1, nextDisplayId: 2, classes: [{ id: 'c-1', displayId: 1, name: 'Cliente', position: { x: 0, y: 0 }, attributes: [], methods: [] }], relations: [] };
-    const created = await api('/projects', tokens[0], 'POST', { name: `regression-${suffix}`, diagrama_json: original });
+    const description = 'La biblioteca presta libros a sus socios.';
+    const created = await api('/projects', tokens[0], 'POST', {
+      name: `regression-${suffix}`, diagrama_json: original, description: '  ' + description + '  ',
+    });
     projectId = created.proyecto.id;
+    assert.equal(created.proyecto.description, description);
+    assert.equal((await api('/projects', tokens[0])).proyectos.find(project => project.id === projectId).description, description);
+    assert.equal((await prisma.proyecto.findUniqueOrThrow({ where: { id_proyecto: projectId } })).descripcion, description);
     for (const [index, role] of [[1, 'editor'], [2, 'vista']]) {
       const permission = await prisma.permisos.findFirst({ where: { descripcion: role } }) ?? await prisma.permisos.create({ data: { descripcion: role } });
       await prisma.detalle_Proyecto.create({ data: { id_usuario: users[index].id_usuario, id_proyecto: projectId, id_permiso: permission.id_permiso } });
@@ -77,7 +83,9 @@ test('existing API and Socket.IO: save, reload, 3 collaborators, reconnect and d
     updated.classes[0].name = 'Cliente actualizado';
     await api(`/projects/${projectId}/diagram`, tokens[0], 'PUT', { diagrama_json: updated });
     for (const token of tokens.slice(0, 3)) {
-      assert.deepEqual((await api(`/projects/${projectId}`, token)).proyecto.diagrama_json, updated);
+      const loaded = (await api(`/projects/${projectId}`, token)).proyecto;
+      assert.deepEqual(loaded.diagrama_json, updated);
+      assert.equal(loaded.description, description);
     }
     const deliveries = clients.slice(1).map(client => waitForEvent(client, 'diagram-updated'));
     clients[0].emit('diagram-update', { projectId, diagramData: updated, changeType: 'autosave' });

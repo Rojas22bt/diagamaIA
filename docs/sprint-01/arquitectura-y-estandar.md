@@ -6,6 +6,16 @@ TypeScript estricto, componentes funcionales React y React Hooks; ESLint con las
 
 Se aplica separación de responsabilidades: contratos/validación de entrada, proveedor mock, presentación y resaltado DOM. Las funciones de contrato son puras; los efectos de React tienen limpieza; no se usa `any`, HTML crudo ni texto del LLM como código en el módulo nuevo. El adaptador JointJS usa conversiones estrechas porque sus tipos Backbone son incompletos en este repositorio.
 
+## Diagrama C3 del Backend API
+
+El C3 detalla el contenedor Backend API del C2. Las rutas REST distribuyen las solicitudes a los componentes de usuarios, proyectos e invitaciones. La autenticación verifica el token JWT de las rutas protegidas. Socket.IO sincroniza cambios del diagrama entre colaboradores. Los controladores y el servicio Socket.IO acceden a PostgreSQL mediante Prisma Client.
+
+En el Sprint 1, el panel de avisos usaba ejemplos locales en React. La migración de Prisma incorporó las tablas de auditoría `ValidationRun`, `ValidationNotice` y `ValidationAction` para los incrementos de validación posteriores.
+
+![C3 del Backend API con sus siete componentes y sus conexiones al frontend web y PostgreSQL.](c3-backend-sprint-01.png)
+
+[Diagrama editable en diagrams.net](c3-backend-sprint-01.drawio)
+
 ## Componentes y flujo
 
 `ConnectedDiagramPage` entrega rol, proyecto y contexto del lienzo a `ValidationWorkspace`. Al abrir, se capturan referencias a los objetos actuales; `mockNoticeProvider` crea ejemplos tipados. `NoticeList`, `NoticeDetail` y `PanelStatus` presentan la información. `highlightViews` modifica exclusivamente clases CSS en el DOM, no atributos del modelo JointJS.
