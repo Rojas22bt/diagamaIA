@@ -3040,7 +3040,7 @@ const ConnectedDiagramPage: React.FC = () => {
                                 <span>Nombre de la clase</span>
                                 <input type="text" value={editModal.title} onChange={e => setEditModal({ ...editModal, title: e.target.value })} placeholder="NombreDeLaClase" />
                             </label>
-                            <div className="dsb-grid-2">
+                            {/* <div className="dsb-grid-2">
                                 <label className="modal-field">
                                     <span>Estereotipo</span>
                                     <input type="text" value={editModal.stereotype} onChange={e => setEditModal({ ...editModal, stereotype: e.target.value })} placeholder="Ej. entidad, interfaz" />
@@ -3049,7 +3049,7 @@ const ConnectedDiagramPage: React.FC = () => {
                                     <input type="checkbox" checked={editModal.abstract} onChange={e => setEditModal({ ...editModal, abstract: e.target.checked })} />
                                     <span>Clase abstracta</span>
                                 </label>
-                            </div>
+                            </div> */}
 
                             <div className="modal-section">
                                 <div className="modal-section-head">
@@ -3078,7 +3078,7 @@ const ConnectedDiagramPage: React.FC = () => {
                                 ))}
                             </div>
 
-                            <div className="modal-section">
+                            {/* <div className="modal-section">
                                 <div className="modal-section-head">
                                     <h4>Métodos</h4>
                                     <button type="button" className="chip-btn" onClick={() => setEditModal(m => ({ ...m, methodsArr: [...m.methodsArr, { name: '', returns: '' }] }))}>
@@ -3103,7 +3103,7 @@ const ConnectedDiagramPage: React.FC = () => {
                                         </button>
                                     </div>
                                 ))}
-                            </div>
+                            </div> */}
 
                             <footer className="modal-foot">
                                 <button type="button" className="btn-ghost" onClick={() => setEditModal({ ...editModal, visible: false })}>Cancelar</button>
